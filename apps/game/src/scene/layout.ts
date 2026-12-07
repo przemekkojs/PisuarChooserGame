@@ -34,6 +34,17 @@ export function urinalRects(count: number, width: number, height: number): Rect[
   return Array.from({ length: n }, (_, i) => ({ x: left + i * (w + gap), y, w, h }));
 }
 
+/** Height of the floor strip drawn under a urinal. */
+export function floorStripH(r: Rect): number {
+  return Math.max(24, r.h * 0.12);
+}
+
+/** Box a standing figure is placed in: feet on the middle of the floor strip, covering the urinal. */
+export function standRect(r: Rect): Rect {
+  const bottom = r.y + r.h + floorStripH(r) * 0.5;
+  return { x: r.x + r.w * 0.05, y: bottom - r.h, w: r.w * 0.9, h: r.h };
+}
+
 /** Inclusive point-in-rect test. */
 export function contains(r: Rect, x: number, y: number): boolean {
   return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;

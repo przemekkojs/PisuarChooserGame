@@ -61,10 +61,10 @@ describe('RigLayer', () => {
     expect(layer.rigAt(2)).not.toBeNull();
   });
 
-  it('places at 10%/80%/75% of the slot and starts idle', () => {
+  it('places in the floor-standing box of the slot and starts idle', () => {
     const { layer, made } = setup();
     layer.sync(board('plain'), rects(1));
-    expect(made[0]!.place).toHaveBeenCalledWith({ x: 10, y: 0, w: 80, h: 150 });
+    expect(made[0]!.place).toHaveBeenCalledWith({ x: 5, y: 12, w: 90, h: 200 });
     expect(made[0]!.startIdle).toHaveBeenCalledTimes(1);
   });
 

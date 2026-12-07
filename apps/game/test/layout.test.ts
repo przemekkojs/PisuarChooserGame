@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GAME_HEIGHT, GAME_WIDTH } from '../src/constants';
-import { contains, hitIndex, urinalRects } from '../src/scene/layout';
+import { contains, floorStripH, hitIndex, standRect, urinalRects } from '../src/scene/layout';
 
 const W = GAME_WIDTH;
 const H = GAME_HEIGHT;
@@ -138,5 +138,24 @@ describe('hitIndex with 18 urinals', () => {
     expect(hitIndex(rects, W, midY, PAD)).toBe(-1);
     expect(hitIndex(rects, first.x + 1, first.y - PAD - 1, PAD)).toBe(-1);
     expect(hitIndex(rects, first.x + 1, first.y + first.h + PAD + 1, PAD)).toBe(-1);
+  });
+});
+
+describe('standRect / floorStripH', () => {
+  for (const n of [6, 18]) {
+    it(`puts the figure feet inside the floor strip for ${n} urinals`, () => {
+      const r = urinalRects(n, W, H)[0]!;
+      const s = standRect(r);
+      expect(s.y + s.h).toBeCloseTo(r.y + r.h + floorStripH(r) / 2);
+      expect(s.y + s.h).toBeGreaterThan(r.y + r.h);
+      expect(s.y + s.h).toBeLessThan(r.y + r.h + floorStripH(r));
+      expect(s.x).toBeGreaterThanOrEqual(r.x);
+      expect(s.x + s.w).toBeLessThanOrEqual(r.x + r.w + EPS);
+      expect(s.y).toBeGreaterThanOrEqual(0);
+    });
+  }
+
+  it('floorStripH is at least 24', () => {
+    expect(floorStripH({ x: 0, y: 0, w: 10, h: 10 })).toBe(24);
   });
 });

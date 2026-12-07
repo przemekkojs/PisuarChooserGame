@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import type { Board } from '@pisuar/core';
-import type { Rect } from './layout';
+import { standRect, type Rect } from './layout';
 import { MAX_PARTICLES, planEmitters, stinkDrift } from './fxPlan';
 import { SlotPool } from './markerPool';
 import { motionTween } from './motion';
@@ -102,7 +102,8 @@ export class BoardFx {
       if (!f) return;
       perSlot.set(key, (perSlot.get(key) ?? 0) + 1);
       const cx = r.x + r.w / 2;
-      const cy = r.y + r.h * 0.25;
+      const stand = standRect(r);
+      const cy = stand.y + stand.h * 0.2;
       const rx = r.w * 0.35;
       const ry = r.h * 0.1;
       f.setPosition(cx - rx, cy).setAlpha(0.85).setVisible(true);

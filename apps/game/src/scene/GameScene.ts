@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { Board, Command, DynamicKind, Game, GameEvent, GameState, Slot } from '@pisuar/core';
 import type { Session } from '../session';
 import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
-import { contains, hitIndex, urinalRects, type Rect } from './layout';
+import { contains, floorStripH, hitIndex, urinalRects, type Rect } from './layout';
 import { actualLoss, formatTime, levelLabel } from './format';
 import { skipInfo } from './perkInfo';
 import { playSound } from '../audio';
@@ -457,7 +457,7 @@ export class GameScene extends Phaser.Scene {
       }
       return false;
     }
-    const floorH = Math.max(24, r.h * 0.12);
+    const floorH = floorStripH(r);
     const strip = { x: r.x - 4, y: r.y + r.h, w: r.w + 8, h: floorH };
     if (floorKey) this.board.add(stretchImage(this, floorKey, strip));
     else outlinedRect(g, strip, PALETTE.floor.clean, 6);

@@ -5,7 +5,7 @@ import { motionTween, type MotionConfig } from './motion';
 import { makeText, PALETTE } from './placeholders';
 import type { HeroReaction, OccupiedReaction } from './reactionView';
 import { rigTexturesReady } from './RigLayer';
-import type { Rect } from './layout';
+import { standRect, type Rect } from './layout';
 
 /** Above the baked board and occupant rigs, below the perf overlay (depth 1000). */
 const DEPTH = 500;
@@ -49,7 +49,8 @@ export class ReactionFx {
   playHero(reaction: HeroReaction, rect: Rect): void {
     this.clear();
     const x0 = rect.x + rect.w / 2;
-    const rig = this.hero(rect);
+    const rig = this.hero(standRect(rect));
+    const glyphY = standRect(rect).y - rect.h * 0.02;
     switch (reaction) {
       case 'happy':
         rig?.setPose('happy');
@@ -60,11 +61,11 @@ export class ReactionFx {
       case 'sick':
         rig?.setPose('sick');
         rig?.setTint(SICK_TINT);
-        this.glyph('~', x0, rect.y - rect.h * 0.02);
+        this.glyph('~', x0, glyphY);
         break;
       case 'stare':
         rig?.setPose('stare');
-        this.glyph('?', x0, rect.y - rect.h * 0.02);
+        this.glyph('?', x0, glyphY);
         break;
     }
   }
@@ -73,7 +74,9 @@ export class ReactionFx {
   playOccupied(reaction: OccupiedReaction, rect: Rect, foe: FoeRig | null): void {
     this.clear();
     const x0 = rect.x + rect.w / 2;
-    const rig = this.hero(rect);
+    const stand = standRect(rect);
+    const glyphY = stand.y - rect.h * 0.02;
+    const rig = this.hero(stand);
     if (reaction === 'brawl') {
       rig?.setPose('brawl');
       if (foe) {
@@ -82,15 +85,15 @@ export class ReactionFx {
       }
       for (let i = 0; i < 5; i++) {
         const puff = this.scene.add
-          .circle(x0 + (i - 2) * rect.w * 0.18, rect.y + rect.h * (0.55 + (i % 2) * 0.15), rect.w * 0.16, 0xdfe6ee, 0.85)
+          .circle(x0 + (i - 2) * rect.w * 0.18, stand.y + stand.h * (0.65 + (i % 2) * 0.15), rect.w * 0.16, 0xdfe6ee, 0.85)
           .setDepth(DEPTH + 1);
         this.live.push(puff);
         this.tween({ targets: puff, scale: 1.8, alpha: 0, duration: OCCUPIED_MS, ease: 'Quad.easeOut' });
       }
-      this.glyph('!', x0, rect.y - rect.h * 0.02);
+      this.glyph('!', x0, glyphY);
     } else {
       rig?.setPose('stare');
-      this.glyph('?', x0, rect.y - rect.h * 0.02);
+      this.glyph('?', x0, glyphY);
     }
     this.timer = this.scene.time.delayedCall(OCCUPIED_MS, () => this.clear());
   }
