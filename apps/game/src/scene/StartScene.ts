@@ -7,6 +7,8 @@ import type { GameSceneData } from './GameScene';
 import { App } from '@capacitor/app';
 import { backAction } from '../backAction';
 import { onBackButton } from '../lifecycle';
+import { music } from '../music';
+import { getSettings, getSettingsStore } from '../settings';
 
 export interface StartSceneData {
   session: Session;
@@ -60,7 +62,14 @@ export class StartScene extends Phaser.Scene {
     const offBack = onBackButton(() => {
       if (backAction('start', false) === 'exit') void App.exitApp();
     });
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, offBack);
+    // Music: one global loop; the volume follows the settings live.
+    music.setVolume(getSettings().musicVolume);
+    music.attach(this);
+    const offSettings = getSettingsStore()?.subscribe((st) => music.setVolume(st.musicVolume));
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      offBack();
+      offSettings?.();
+    });
   }
 
   private onTap(x: number, y: number): void {
