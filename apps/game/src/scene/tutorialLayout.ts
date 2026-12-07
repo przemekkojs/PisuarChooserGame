@@ -11,10 +11,10 @@ export const PREV_RECT: Rect = { x: ARROW_EDGE, y: ARROW_Y, w: ARROW, h: ARROW }
 export const NEXT_RECT: Rect = { x: GAME_WIDTH - ARROW_EDGE - ARROW, y: ARROW_Y, w: ARROW, h: ARROW };
 /** Green "Graj!" replaces the right arrow on the last slide (wider, same centre). */
 export const PLAY_RECT: Rect = { x: GAME_WIDTH - ARROW_EDGE - 280, y: ARROW_Y, w: 280, h: ARROW };
-export const RETRY_RECT: Rect = { x: GAME_WIDTH / 2 - 260, y: 890, w: 520, h: 100 };
+export const RETRY_RECT: Rect = { x: GAME_WIDTH / 2 - 240, y: 962, w: 480, h: 66 };
 export const TITLE_POS = { x: GAME_WIDTH / 2, y: 190 };
-export const TEXT_POS = { x: GAME_WIDTH / 2, y: 880 };
-export const DOTS_Y = 1030;
+export const TEXT_POS = { x: GAME_WIDTH / 2, y: 905 };
+export const DOTS_Y = 1054;
 const DOT_STEP = 44;
 export const CONFIRM_YES_RECT: Rect = { x: GAME_WIDTH / 2 - 550, y: 600, w: 520, h: 130 };
 export const CONFIRM_NO_RECT: Rect = { x: GAME_WIDTH / 2 + 30, y: 600, w: 520, h: 130 };

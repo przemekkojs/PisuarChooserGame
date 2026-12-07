@@ -1,6 +1,7 @@
 import { bestIndices, pickReason } from '@pisuar/core';
 import type { Board, Floor, OccupantKind, PickReason, Slot } from '@pisuar/core';
 import type { StringKey } from '../strings';
+import { heroReaction, occupiedReaction, type HeroReaction, type OccupiedReaction } from './reactionView';
 
 export interface InfoSlide {
   kind: 'info';
@@ -85,4 +86,21 @@ export function judgePick(board: Board, index: number): PickJudgement {
   if (best.includes(index)) return { ok: true, best };
   const reason = pickReason(board, index);
   return { ok: false, best, reason, reasonKey: reasonKey(reason) };
+}
+
+export interface PuzzleOutcome {
+  kind: 'hero' | 'occupied';
+  reaction: HeroReaction | OccupiedReaction;
+  banner: boolean;
+  textKey: StringKey;
+  /** Slots to outline after a wrong pick. */
+  revealBest: number[];
+}
+
+export function puzzleOutcome(j: PickJudgement): PuzzleOutcome {
+  if (j.ok === true) return { kind: 'hero', reaction: 'happy', banner: true, textKey: 'tutorial.correct', revealBest: [] };
+  if (j.ok === false) {
+    return { kind: 'hero', reaction: heroReaction('worse', j.reason), banner: false, textKey: j.reasonKey, revealBest: j.best };
+  }
+  return { kind: 'occupied', reaction: occupiedReaction(j.occupant), banner: false, textKey: 'tutorial.occupied', revealBest: [] };
 }

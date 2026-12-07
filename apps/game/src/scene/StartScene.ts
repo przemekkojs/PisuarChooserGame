@@ -10,7 +10,7 @@ import { t } from '../i18n';
 import { music } from '../music';
 import { getSettings, getSettingsStore } from '../settings';
 import { SettingsOverlay } from './SettingsOverlay';
-import { GEAR_RECT } from './settingsLayout';
+import { GEAR_RECT, HELP_RECT } from './settingsLayout';
 import { MenuBackdrop } from './menuBackdrop';
 import { MENU_BUTTONS, MENU_BUTTON_ALPHA, MENU_TITLE_Y, menuButtonLabel } from './menuButtons';
 import { TopBar } from './TopBar';
@@ -61,6 +61,7 @@ export class StartScene extends Phaser.Scene {
     g.setAlpha(MENU_BUTTON_ALPHA);
 
     this.drawGear();
+    this.drawHelp();
     this.settingsOverlay = new SettingsOverlay(this, () => {
       this.lockedUntil = this.time.now + START_LOCK_MS;
     });
@@ -99,11 +100,22 @@ export class StartScene extends Phaser.Scene {
     this.add.circle(cx, cy, 12 * k, PALETTE.button).setDepth(BAR_DEPTH);
   }
 
+  /** "?" button right of the gear; replays the tutorial. */
+  private drawHelp(): void {
+    const r = HELP_RECT;
+    this.add.rectangle(r.x + r.w / 2, r.y + r.h / 2, r.w, r.h, PALETTE.button).setStrokeStyle(6, PALETTE.outline).setDepth(BAR_DEPTH);
+    makeText(this, r.x + r.w / 2, r.y + r.h / 2, 72, '?').setDepth(BAR_DEPTH);
+  }
+
   private onTap(x: number, y: number): void {
     if (this.settingsOverlay.pointerDown(x, y)) return;
     if (this.time.now < this.lockedUntil) return;
     if (contains(GEAR_RECT, x, y)) {
       this.settingsOverlay.show();
+      return;
+    }
+    if (contains(HELP_RECT, x, y)) {
+      this.scene.start('TutorialScene', { session: this.session, firstRun: false });
       return;
     }
     const b = MENU_BUTTONS.find((btn) => contains(btn.rect, x, y));
