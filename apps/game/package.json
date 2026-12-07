@@ -8,6 +8,8 @@
     "build": "vite build",
     "build:android": "vite build && cap sync android",
     "apk": "npm run build:android && cd android && gradlew.bat assembleDebug",
+    "build:android:perf": "vite build --mode perf && cap sync android",
+    "apk:perf": "npm run build:android:perf && cd android && gradlew.bat assembleDebug",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p ."
   },

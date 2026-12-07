@@ -25,6 +25,8 @@ import { shadowFor } from './eventView';
 import { PauseOverlay } from './PauseOverlay';
 import { SummaryOverlay } from './SummaryOverlay';
 import { IMAGE_SIZES } from '../assets';
+import { perfEnabled } from '../perfStats';
+import { PerfOverlay } from './PerfOverlay';
 import type { StartSceneData } from './StartScene';
 
 export interface GameSceneData {
@@ -80,6 +82,8 @@ export class GameScene extends Phaser.Scene {
   /** Ignore taps until this scene time (door animation in progress). */
   private inputLockedUntil = 0;
   private lastSkipEnabled: boolean | null = null;
+  /** Debug frame-time overlay; null unless the `perf` build mode / `?perf` is on. */
+  private perf: PerfOverlay | null = null;
 
   constructor() {
     super('GameScene');
@@ -94,6 +98,7 @@ export class GameScene extends Phaser.Scene {
     this.flashFx = new Set();
     this.inputLockedUntil = 0;
     this.lastSkipEnabled = null;
+    this.perf = null;
   }
 
   create(): void {
@@ -149,15 +154,19 @@ export class GameScene extends Phaser.Scene {
     // which already persisted them as the events happened.
     const offHidden = onAppHidden(() => this.toStart());
     const offBack = onBackButton(() => this.onBack());
+    if (perfEnabled(import.meta.env.MODE, window.location.search)) this.perf = new PerfOverlay(this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       offHidden();
       offBack();
+      this.perf?.destroy();
+      this.perf = null;
     });
 
     this.syncFromState();
   }
 
   update(_time: number, delta: number): void {
+    this.perf?.frame(delta);
     // `tick` is a no-op outside PLAYING; the state is read once per frame.
     const events = this.run.dispatch({ type: 'tick', dtMs: Math.min(delta, MAX_TICK_MS) });
     const s = this.run.state;
