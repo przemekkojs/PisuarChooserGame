@@ -28,6 +28,9 @@ import { IMAGE_SIZES } from '../assets';
 import { perfEnabled } from '../perfStats';
 import { PerfOverlay } from './PerfOverlay';
 import { SlotPool } from './markerPool';
+import { ReactionFx } from './ReactionFx';
+import { canSkipResult, type ResultKind } from './resultSkip';
+import { heroReaction, occupiedReaction } from './reactionView';
 import type { StartSceneData } from './StartScene';
 
 export interface GameSceneData {
@@ -93,6 +96,11 @@ export class GameScene extends Phaser.Scene {
   /** Ignore taps until this scene time (door animation in progress). */
   private inputLockedUntil = 0;
   private lastSkipEnabled: boolean | null = null;
+  private reactionFx!: ReactionFx;
+  /** The pending auto-advance after a pick; a tap may cancel it (see `canSkipResult`). */
+  private resultTimer: Phaser.Time.TimerEvent | null = null;
+  private resultKind: ResultKind | null = null;
+  private resultAt = 0;
   /** Debug frame-time overlay; null unless the `perf` build mode / `?perf` is on. */
   private perf: PerfOverlay | null = null;
 
@@ -106,6 +114,8 @@ export class GameScene extends Phaser.Scene {
     this.run = data.game;
     this.rects = [];
     this.boardTex = null;
+    this.resultTimer = null;
+    this.resultKind = null;
     this.markers = new Map();
     this.glyphPools = new Map();
     this.markerGlyphs = new Map();
@@ -125,6 +135,7 @@ export class GameScene extends Phaser.Scene {
     this.board = this.add.container(0, 0).setVisible(false);
     this.boardTex = this.add.renderTexture(0, 0, width, height).setOrigin(0, 0);
     this.markerLayer = this.add.container(0, 0);
+    this.reactionFx = new ReactionFx(this);
     for (const kind of ['mop', 'arrive', 'leave'] as const) {
       const { glyph, tint } = shadowFor(kind);
       const texts = [0, 1].map(() =>
@@ -183,6 +194,7 @@ export class GameScene extends Phaser.Scene {
       offBack();
       this.perf?.destroy();
       this.perf = null;
+      this.reactionFx.clear();
     });
 
     this.syncFromState();
@@ -204,6 +216,17 @@ export class GameScene extends Phaser.Scene {
     if (this.pause.tap(x, y)) return;
     if (this.time.now < this.inputLockedUntil) return;
     const s = this.run.state;
+    // A tap may skip the wait after a pick (never right away after a wrong one: the reaction explains it).
+    if (
+      s.phase === 'LEVEL_RESULT' &&
+      this.resultTimer &&
+      this.resultKind &&
+      canSkipResult(this.resultKind, this.time.now - this.resultAt)
+    ) {
+      this.resultTimer.remove(false);
+      this.advanceResult();
+      return;
+    }
     if (this.canPause(s) && contains(PAUSE_RECT, x, y)) {
       this.dispatch({ type: 'pause' });
       return;
@@ -283,7 +306,8 @@ export class GameScene extends Phaser.Scene {
           this.clearMarkers();
           this.cameras.main.flash(200, 46, 204, 113);
           this.say('Dobrze!', PALETTE.textGood);
-          this.showResult(ev.best);
+          this.reactFx(heroReaction('best', null), ev.index);
+          this.showResult(ev.best, 'best');
           break;
         case 'PickedWorse':
           playSound(this, 'pick_bad');
@@ -292,12 +316,20 @@ export class GameScene extends Phaser.Scene {
             const lost = actualLoss(this.balanceBefore, s.balance);
             this.say(lost > 0 ? `Źle! −${lost}` : 'Źle!', PALETTE.textBad);
           }
-          this.showResult(ev.best);
+          this.reactFx(heroReaction('worse', ev.reason), ev.index);
+          this.showResult(ev.best, 'worse');
           break;
         case 'PickedOccupied':
           playSound(this, 'pick_occupied');
           this.cameras.main.shake(200, 0.012);
           this.floatText(this.rects[ev.index], `−${formatTime(ev.penaltyMs)} s`);
+          if (this.rects[ev.index]) {
+            this.reactionFx.playOccupied(
+              occupiedReaction(ev.occupant),
+              this.rects[ev.index]!,
+              occupantTextureKey(ev.occupant),
+            );
+          }
           this.flashTimer();
           break;
         case 'TimedOut':
@@ -349,6 +381,9 @@ export class GameScene extends Phaser.Scene {
   private syncFromState(s: Readonly<GameState> = this.run.state): void {
     const closed = s.phase === 'DOOR_CLOSED';
     this.tweens.killTweensOf([this.door, this.timerText]);
+    this.reactionFx.clear();
+    this.resultTimer?.remove(false);
+    this.resultTimer = null;
     this.inputLockedUntil = 0;
     this.buildBoard(s.board);
     this.highlights.clear();
@@ -525,14 +560,26 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Highlight the best urinals for a moment, then go to the next level. */
-  private showResult(best: number[]): void {
+  private reactFx(reaction: ReturnType<typeof heroReaction>, index: number): void {
+    const r = this.rects[index];
+    if (r) this.reactionFx.playHero(reaction, r);
+  }
+
+  private advanceResult(): void {
+    this.resultTimer = null;
+    this.dispatch({ type: 'nextLevel' });
+  }
+
+  private showResult(best: number[], kind: ResultKind): void {
+    this.resultKind = kind;
+    this.resultAt = this.time.now;
     this.highlights.clear();
     this.highlights.lineStyle(14, PALETTE.best, 1);
     for (const i of best) {
       const r = this.rects[i];
       if (r) this.highlights.strokeRoundedRect(r.x - 12, r.y - 12, r.w + 24, r.h + 24, 16);
     }
-    this.time.delayedCall(RESULT_SHOW_MS, () => this.dispatch({ type: 'nextLevel' }));
+    this.resultTimer = this.time.delayedCall(RESULT_SHOW_MS, () => this.advanceResult());
   }
 
   private say(msg: string, color: string): void {
