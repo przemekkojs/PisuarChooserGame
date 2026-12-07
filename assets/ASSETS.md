@@ -65,6 +65,7 @@ Postacie na planszy to wycinanki (`CharacterRig`): cztery obrazy w jednym konten
 
 - **Bohater** (`hero_*`): te same rozmiary części, ramka 220×420, wszystkie x przesunięte o +30 (środek w x=110). `hero.svg`/`hero_wet.svg` to dokładnie ten złożony rig w pozie spoczynkowej.
 - **Dziecko** (`child_*`): układ dorosłego przeskalowany 0,55 względem dołu środka ramki (tekstury 66×165, 60,5×60,5, 22×82,5). Pliki rysowane w skali dorosłego wewnątrz `<g transform="scale(0.55)">` z grubszym konturem (ok. 10 px), żeby na ekranie kontur był tak samo gruby jak u dorosłych.
+- Pozy (`poseFor` w `rigData.ts`): kąty rąk są **dodatnie na zewnątrz** dla obu rąk (0 = zwisa w dół, 150 = nad głową); `CharacterRig` stosuje `angle` do `armL` i `-angle` do `armR` (kopia z `flipX`, a `flipX` nie odbija rotacji). Kąt głowy: dodatni = przechył w prawo; `dy` ujemne = w górę.
 - Ręce w pozach obracają się wokół barku (także nad głowę), więc rękaw na górze musi być zaokrąglony i nie może mieć ostrych krawędzi przy punkcie obrotu.
 
 ### Zasady rysowania
