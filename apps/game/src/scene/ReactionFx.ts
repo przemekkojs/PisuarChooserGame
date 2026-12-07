@@ -1,30 +1,42 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
+import { CharacterRig } from './CharacterRig';
 import { SlotPool } from './markerPool';
 import { motionTween, type MotionConfig } from './motion';
+import { makeText, PALETTE } from './placeholders';
 import type { HeroReaction, OccupiedReaction } from './reactionView';
-import { containImage, hasTexture, makeText, PALETTE } from './placeholders';
+import { rigTexturesReady } from './RigLayer';
 import type { Rect } from './layout';
 
-/** Above the baked board and markers, below the perf overlay (depth 1000). */
+/** Above the baked board and occupant rigs, below the perf overlay (depth 1000). */
 const DEPTH = 500;
 const GLYPH_PX = 90;
 /** How long an occupied-urinal reaction (brawl / stare) lasts. */
 const OCCUPIED_MS = 600;
 const SICK_TINT = 0x86c05a;
 
+/** The subset of CharacterRig the hero uses (lets tests inject a fake). */
+export type HeroRig = Pick<CharacterRig, 'container' | 'place' | 'setPose' | 'setTint' | 'stop' | 'destroy'>;
+/** The subset of CharacterRig an occupant uses when it takes part in a brawl. */
+export type FoeRig = Pick<CharacterRig, 'setPose' | 'stop' | 'startIdle'>;
+
 /**
- * Placeholder reactions of the hero at the picked urinal (the final animations
- * belong to the art pass). Objects are created at pick time and destroyed on
- * `clear()`; the glyph Texts come from a preallocated pool (no canvas textures
- * are created mid-game).
+ * Reactions of the hero at the picked urinal, played by a cut-out CharacterRig
+ * (a coloured rectangle when its textures are missing). Objects are created at
+ * pick time and destroyed on `clear()`; the glyph Texts come from a preallocated
+ * pool (no canvas textures are created mid-game).
  */
 export class ReactionFx {
   private live: Phaser.GameObjects.GameObject[] = [];
+  private heroRig: HeroRig | null = null;
+  private foes: FoeRig[] = [];
   private glyphs = new Map<string, SlotPool<Phaser.GameObjects.Text>>();
   private usedGlyphs: { glyph: string; text: Phaser.GameObjects.Text }[] = [];
   private timer: Phaser.Time.TimerEvent | null = null;
 
-  constructor(private readonly scene: Phaser.Scene) {
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly makeRig: () => HeroRig = () => new CharacterRig(scene, 'hero'),
+  ) {
     for (const glyph of ['!', '?', '~']) {
       const texts = [0, 1].map(() => makeText(scene, 0, 0, GLYPH_PX, glyph).setDepth(DEPTH).setVisible(false));
       this.glyphs.set(glyph, new SlotPool(texts));
@@ -33,45 +45,38 @@ export class ReactionFx {
 
   playHero(reaction: HeroReaction, rect: Rect): void {
     this.clear();
-    const hero = this.hero(rect);
-    const y0 = hero.y;
-    const x0 = hero.x;
+    const x0 = rect.x + rect.w / 2;
+    const rig = this.hero(rect);
     switch (reaction) {
       case 'happy':
-        this.tween({ targets: hero, y: y0 - rect.h * 0.12, duration: 160, yoyo: true, repeat: 2, ease: 'Quad.easeOut' });
+        rig?.setPose('happy');
         break;
       case 'slip':
-        this.tween({ targets: hero, angle: -38, y: y0 + rect.h * 0.05, duration: 220, yoyo: true, repeat: 1 });
+        rig?.setPose('slip');
         break;
       case 'sick':
-        if (hero instanceof Phaser.GameObjects.Image) hero.setTint(SICK_TINT);
-        this.tween({ targets: hero, x: x0 + 7, duration: 60, yoyo: true, repeat: 7 });
+        rig?.setPose('sick');
+        rig?.setTint(SICK_TINT);
         this.glyph('~', x0, rect.y - rect.h * 0.02);
         break;
       case 'stare':
-        this.tween({ targets: hero, scaleX: -hero.scaleX, duration: 240, yoyo: true, repeat: 3 });
+        rig?.setPose('stare');
         this.glyph('?', x0, rect.y - rect.h * 0.02);
         break;
     }
   }
 
-  /** Brawl (dust cloud, shaking hero and occupant) or a stare; ends by itself. */
-  playOccupied(reaction: OccupiedReaction, rect: Rect, occupantKey: string): void {
+  /** Brawl (dust cloud, hero and occupant fighting) or a stare; ends by itself. */
+  playOccupied(reaction: OccupiedReaction, rect: Rect, foe: FoeRig | null): void {
     this.clear();
-    const hero = this.hero(rect);
-    const x0 = hero.x;
+    const x0 = rect.x + rect.w / 2;
+    const rig = this.hero(rect);
     if (reaction === 'brawl') {
-      if (occupantKey && hasTexture(this.scene, occupantKey)) {
-        const foe = containImage(this.scene, occupantKey, {
-          x: rect.x + rect.w * 0.15,
-          y: rect.y + rect.h * 0.1,
-          w: rect.w,
-          h: rect.h * 0.85,
-        }).setDepth(DEPTH - 1);
-        this.live.push(foe);
-        this.tween({ targets: foe, x: foe.x - 8, duration: 50, yoyo: true, repeat: 5 });
+      rig?.setPose('brawl');
+      if (foe) {
+        foe.setPose('brawl');
+        this.foes.push(foe);
       }
-      this.tween({ targets: hero, x: x0 + 8, duration: 50, yoyo: true, repeat: 5 });
       for (let i = 0; i < 5; i++) {
         const puff = this.scene.add
           .circle(x0 + (i - 2) * rect.w * 0.18, rect.y + rect.h * (0.55 + (i % 2) * 0.15), rect.w * 0.16, 0xdfe6ee, 0.85)
@@ -81,13 +86,13 @@ export class ReactionFx {
       }
       this.glyph('!', x0, rect.y - rect.h * 0.02);
     } else {
-      this.tween({ targets: hero, scaleX: -hero.scaleX, duration: 200, yoyo: true, repeat: 2 });
+      rig?.setPose('stare');
       this.glyph('?', x0, rect.y - rect.h * 0.02);
     }
     this.timer = this.scene.time.delayedCall(OCCUPIED_MS, () => this.clear());
   }
 
-  /** Stop and destroy everything; return glyphs to their pools. Safe to call anytime. */
+  /** Stop and destroy everything; return glyphs to their pools. Safe to call anytime, repeatedly. */
   clear(): void {
     this.timer?.remove(false);
     this.timer = null;
@@ -96,6 +101,16 @@ export class ReactionFx {
       o.destroy();
     }
     this.live = [];
+    if (this.heroRig) {
+      this.heroRig.stop();
+      this.heroRig.destroy();
+      this.heroRig = null;
+    }
+    for (const foe of this.foes) {
+      foe.stop();
+      foe.startIdle(Math.random() * 1000);
+    }
+    this.foes = [];
     for (const { glyph, text } of this.usedGlyphs) {
       this.scene.tweens.killTweensOf(text);
       text.setVisible(false);
@@ -104,16 +119,21 @@ export class ReactionFx {
     this.usedGlyphs = [];
   }
 
-  private hero(rect: Rect): Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle {
-    const area = { x: rect.x, y: rect.y + rect.h * 0.1, w: rect.w, h: rect.h * 0.85 };
-    const obj = hasTexture(this.scene, 'hero')
-      ? containImage(this.scene, 'hero', area)
-      : this.scene.add
-          .rectangle(area.x + area.w / 2, area.y + area.h, area.w * 0.7, area.h * 0.8, PALETTE.hero)
-          .setOrigin(0.5, 1);
-    obj.setDepth(DEPTH);
+  /** Creates the hero rig (returned) or, without rig textures, a static rectangle (returns null). */
+  private hero(rect: Rect): HeroRig | null {
+    if (rigTexturesReady(this.scene, 'hero')) {
+      const rig = this.makeRig();
+      rig.container.setDepth(DEPTH);
+      rig.place(rect);
+      this.heroRig = rig;
+      return rig;
+    }
+    const obj = this.scene.add
+      .rectangle(rect.x + rect.w / 2, rect.y + rect.h, rect.w * 0.7, rect.h * 0.8, PALETTE.hero)
+      .setOrigin(0.5, 1)
+      .setDepth(DEPTH);
     this.live.push(obj);
-    return obj;
+    return null;
   }
 
   private glyph(glyph: string, x: number, y: number): void {

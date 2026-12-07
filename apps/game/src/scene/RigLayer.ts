@@ -11,7 +11,7 @@ export function rigTexturesReady(scene: Phaser.Scene, kind: RigKind): boolean {
 }
 
 /** The subset of CharacterRig the layer uses (lets tests inject a fake). */
-export type LayerRig = Pick<CharacterRig, 'kind' | 'container' | 'place' | 'startIdle' | 'stop' | 'setVisible'>;
+export type LayerRig = Pick<CharacterRig, 'kind' | 'container' | 'place' | 'setPose' | 'startIdle' | 'stop' | 'setVisible'>;
 export type MakeRig = (kind: RigKind) => LayerRig;
 
 /** Live occupant figures above the baked board; rigs are pooled per kind and reused. */

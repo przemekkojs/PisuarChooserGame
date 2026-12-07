@@ -334,7 +334,7 @@ export class GameScene extends Phaser.Scene {
             this.reactionFx.playOccupied(
               occupiedReaction(ev.occupant),
               this.rects[ev.index]!,
-              '',
+              this.rigLayer.rigAt(ev.index),
             );
           }
           this.flashTimer();
