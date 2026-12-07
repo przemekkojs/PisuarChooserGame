@@ -22,3 +22,6 @@ export function sliderValueAt(track: Rect, x: number): number {
 export function sliderKnobX(track: Rect, value: number): number {
   return track.x + (Math.min(100, Math.max(0, value)) / 100) * track.w;
 }
+
+/** "?" button (replays the tutorial), right of the gear. */
+export const HELP_RECT: Rect = { x: LEFT_SLOT.x + LEFT_SLOT.w + 16, y: LEFT_SLOT.y, w: LEFT_SLOT.w, h: LEFT_SLOT.h };
