@@ -1,3 +1,4 @@
+import { BUTTON_CANCEL, BUTTON_CONFIRM, drawStyledButton, overlayBackground } from './buttonStyle';
 import Phaser from 'phaser';
 import type { GameState } from '@pisuar/core';
 import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
@@ -36,13 +37,13 @@ export class PauseOverlay {
     const { width, height } = scene.scale;
     const add = scene.add;
     this.root = add.container(0, 0).setDepth(90).setVisible(false);
-    this.root.add(add.rectangle(width / 2, height / 2, width, height, PALETTE.background, 1));
+    this.root.add(overlayBackground(scene));
     this.root.add(makeText(scene, width / 2, 215, 110, t('pause.title')));
     this.info = makeText(scene, width / 2, 545, 50).setLineSpacing(12);
     this.root.add(this.info);
     const g = add.graphics();
-    outlinedRect(g, RESUME_RECT, PALETTE.button);
-    outlinedRect(g, END_RECT, PALETTE.button);
+    drawStyledButton(g, RESUME_RECT, BUTTON_CONFIRM);
+    drawStyledButton(g, END_RECT, BUTTON_CANCEL);
     this.root.add(g);
     this.root.add(makeText(scene, RESUME_RECT.x + BTN_W / 2, RESUME_RECT.y + BTN_H / 2, 56, t('pause.resume')));
     this.root.add(makeText(scene, END_RECT.x + BTN_W / 2, END_RECT.y + BTN_H / 2, 56, t('pause.endRun')));

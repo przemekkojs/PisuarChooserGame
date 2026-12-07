@@ -1,3 +1,4 @@
+import { BUTTON_CONFIRM, drawStyledButton, overlayBackground } from './buttonStyle';
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
 import { t } from '../i18n';
@@ -34,7 +35,7 @@ export class SettingsOverlay {
     const add = scene.add;
     const cx = GAME_WIDTH / 2;
     this.root = add.container(0, 0).setDepth(95).setVisible(false);
-    this.root.add(add.rectangle(cx, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, PALETTE.background, 1));
+    this.root.add(overlayBackground(scene));
     this.root.add(makeText(scene, cx, 210, 100, t('settings.title')));
 
     this.root.add(makeText(scene, cx, 350, 56, t('settings.music')));
@@ -71,7 +72,7 @@ export class SettingsOverlay {
     );
 
     const g = add.graphics();
-    outlinedRect(g, CLOSE_RECT, PALETTE.button);
+    drawStyledButton(g, CLOSE_RECT, BUTTON_CONFIRM);
     this.root.add(g);
     this.root.add(makeText(scene, CLOSE_RECT.x + CLOSE_RECT.w / 2, CLOSE_RECT.y + CLOSE_RECT.h / 2, 60, t('common.close')));
   }

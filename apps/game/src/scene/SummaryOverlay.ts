@@ -1,3 +1,4 @@
+import { BUTTON_CONFIRM, drawStyledButton, overlayBackground } from './buttonStyle';
 import Phaser from 'phaser';
 import { motionTween } from './motion';
 import { t } from '../i18n';
@@ -56,14 +57,14 @@ export class SummaryOverlay {
     const { width, height } = scene.scale;
     const add = scene.add;
     this.root = add.container(0, 0).setDepth(100).setVisible(false);
-    this.root.add(add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.75));
-    this.titleText = makeText(scene, width / 2, 195, 100, t('summary.peed')).setColor(PALETTE.textBad);
+    this.root.add(overlayBackground(scene));
+    this.titleText = makeText(scene, width / 2, 168, 76, t('summary.peed')).setColor(PALETTE.textBad);
     this.root.add(this.titleText);
 
     const cx = width / 2;
     if (hasTexture(scene, 'hero') && hasTexture(scene, 'hero_wet')) {
       // Dry hero, then the wet one fades in over it while the lock runs.
-      const k = 0.8;
+      const k = 0.65;
       this.root.add(add.image(cx, 500, 'hero').setOrigin(0.5, 1).setScale(k));
       this.stain = add.image(cx, 500, 'hero_wet').setOrigin(0.5, 1).setScale(k);
       this.spreadsInY = false;
@@ -84,7 +85,7 @@ export class SummaryOverlay {
     outlinedRect(panelG, PANEL_RECT, PALETTE.panel, 24);
     this.continueBg = add.graphics();
     const okG = add.graphics();
-    outlinedRect(okG, OK_RECT, PALETTE.button);
+    drawStyledButton(okG, OK_RECT, BUTTON_CONFIRM);
     this.solvedText = makeText(scene, width / 2, PANEL_RECT.y + 90, 64);
     this.recordText = makeText(scene, width / 2, PANEL_RECT.y + 190, 56).setColor(PALETTE.textDim);
     this.continueText = makeText(scene, CONTINUE_RECT.x + BTN_W / 2, CONTINUE_RECT.y + BTN_H / 2, 44);

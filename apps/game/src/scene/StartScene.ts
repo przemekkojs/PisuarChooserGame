@@ -14,6 +14,7 @@ import { GEAR_RECT } from './settingsLayout';
 import { MenuBackdrop } from './menuBackdrop';
 import { MENU_BUTTONS, MENU_BUTTON_ALPHA, MENU_TITLE_Y, menuButtonLabel } from './menuButtons';
 import { TopBar } from './TopBar';
+import { drawStyledButton } from './buttonStyle';
 import { BAR_DEPTH } from './topBarLayout';
 
 export interface StartSceneData {
@@ -54,15 +55,7 @@ export class StartScene extends Phaser.Scene {
 
     const g = this.add.graphics();
     for (const b of MENU_BUTTONS) {
-      g.setAlpha(1);
-      outlinedRect(g, b.rect, b.fill, 20);
-      // Speckle texture, drawn once (cosmetic randomness).
-      g.fillStyle(0x000000, 0.15);
-      for (let i = 0; i < 30; i++) {
-        const sx = b.rect.x + 12 + Math.random() * (b.rect.w - 24);
-        const sy = b.rect.y + 12 + Math.random() * (b.rect.h - 24);
-        g.fillCircle(sx, sy, 3 + Math.random() * 4);
-      }
+      drawStyledButton(g, b.rect, b.fill);
       makeText(this, b.rect.x + b.rect.w / 2, b.rect.y + b.rect.h / 2, 64, menuButtonLabel(b.d, records[b.d]));
     }
     g.setAlpha(MENU_BUTTON_ALPHA);
