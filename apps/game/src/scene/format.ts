@@ -18,7 +18,13 @@ export function actualLoss(before: number, after: number): number {
   return Math.max(0, before - after);
 }
 
-/** What the top bar shows during a run: level in the centre, balance on the right. */
-export function hudModel(s: Readonly<Pick<GameState, 'playerLevel' | 'balance'>>): { centre: string; balance: number } {
-  return { centre: t('pause.level', { n: levelLabel(s.playerLevel) }), balance: s.balance };
+/**
+ * What the top bar shows during a run: "level | record" in the centre (the record as it was when
+ * the run started, so beating it mid-run does not change it), balance on the right.
+ */
+export function hudModel(
+  s: Readonly<Pick<GameState, 'playerLevel' | 'balance'>>,
+  recordAtStart: number,
+): { centre: string; balance: number } {
+  return { centre: t('hud.level', { n: levelLabel(s.playerLevel), record: recordAtStart }), balance: s.balance };
 }

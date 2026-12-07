@@ -40,9 +40,9 @@ describe('hudModel', () => {
     const { setLanguage } = await import('../src/i18n');
     setLanguage('pl');
     const s = { playerLevel: 2, balance: 140 } as unknown as Parameters<typeof hudModel>[0];
-    expect(hudModel(s)).toEqual({ centre: 'Poziom: 3', balance: 140 });
+    expect(hudModel(s, 26)).toEqual({ centre: 'Poziom 3 | 26', balance: 140 });
     setLanguage('en');
-    expect(hudModel(s).centre).toBe('Level: 3');
+    expect(hudModel(s, 26).centre).toBe('Level 3 | 26');
     setLanguage('pl');
   });
 });

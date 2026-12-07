@@ -97,6 +97,7 @@ export class GameScene extends Phaser.Scene {
   private skipBg!: Phaser.GameObjects.Graphics;
   private skipText!: Phaser.GameObjects.Text;
   private topBar!: TopBar;
+  private recordAtStart = 0;
   private timerText!: Phaser.GameObjects.Text;
   private message!: Phaser.GameObjects.Text;
   private summary!: SummaryOverlay;
@@ -124,6 +125,8 @@ export class GameScene extends Phaser.Scene {
   init(data: GameSceneData): void {
     this.session = data.session;
     this.run = data.game;
+    // The HUD shows the record as it stood when the run began.
+    this.recordAtStart = data.game.state.record;
     this.rects = [];
     this.boardTex = null;
     this.rigLayer = undefined as unknown as RigLayer;
@@ -483,7 +486,7 @@ export class GameScene extends Phaser.Scene {
 
   private refreshHud(s: Readonly<GameState>): void {
     // Text.setText is a no-op for an unchanged string; colours/graphics are cached.
-    const hud = hudModel(s);
+    const hud = hudModel(s, this.recordAtStart);
     this.topBar.setCentre(hud.centre);
     this.topBar.setBalance(hud.balance);
     this.timerText.setText(formatTime(s.timeLeftMs));

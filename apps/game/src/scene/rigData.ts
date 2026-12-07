@@ -48,7 +48,7 @@ export function rigKindOf(kind: OccupantKind): RigKind | null {
   return kind === 'gap' || kind === 'outOfOrder' ? null : kind;
 }
 
-export type Pose = 'idle' | 'happy' | 'slip' | 'sick' | 'stare' | 'brawl';
+export type Pose = 'idle' | 'happy' | 'slip' | 'sick' | 'stare' | 'brawl' | 'needy';
 export interface PartPose { angle: number; dy: number }
 
 const pp = (angle = 0, dy = 0): PartPose => ({ angle, dy });
@@ -64,6 +64,8 @@ export function poseFor(_kind: RigKind, pose: Pose): Record<PartName, PartPose> 
     case 'sick': return { body: pp(), head: pp(18), armL: pp(-40), armR: pp() };
     case 'stare': return { body: pp(), head: pp(-12), armL: pp(), armR: pp() };
     case 'brawl': return { body: pp(), head: pp(), armL: pp(110), armR: pp(110) };
+    // Desperately needs to go: hands pulled in front, head tilted, slight crouch.
+    case 'needy': return { body: pp(0, 4), head: pp(-10), armL: pp(-35), armR: pp(-35) };
     default: return { body: pp(), head: pp(), armL: pp(), armR: pp() };
   }
 }

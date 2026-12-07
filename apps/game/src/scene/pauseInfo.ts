@@ -11,9 +11,6 @@ export function difficultyLabel(d: Difficulty): string {
 export function pauseLines(s: Readonly<GameState>): string[] {
   return [
     t('pause.difficulty', { value: difficultyLabel(s.difficulty) }),
-    t('pause.level', { n: s.playerLevel + 1 }),
-    t('common.points', { n: s.balance }),
-    t('common.record', { n: s.record }),
     t('pause.timeLeft', { t: formatTime(s.timeLeftMs) }),
     t('pause.skips', { n: s.perkUses.skip }),
     t('pause.continues', { n: s.perkUses.continue }),
