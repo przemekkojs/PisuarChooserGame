@@ -27,6 +27,7 @@ import { SummaryOverlay } from './SummaryOverlay';
 import { IMAGE_SIZES } from '../assets';
 import { perfEnabled } from '../perfStats';
 import { PerfOverlay } from './PerfOverlay';
+import { SlotPool } from './markerPool';
 import type { StartSceneData } from './StartScene';
 
 export interface GameSceneData {
@@ -48,6 +49,9 @@ const MAX_TICK_MS = 100;
 /** Extra vertical tap area above/below the urinal row. */
 const HIT_PAD_Y = 220;
 
+/** Font size of the pooled telegraph glyphs; scaled per urinal width. */
+const GLYPH_PX = 100;
+
 const FLOOR_H = IMAGE_SIZES.bg_floor!.h;
 /** Pause button in the top-left corner of the HUD. */
 const PAUSE_RECT: Rect = { x: 32, y: 32, w: 120, h: 120 };
@@ -68,6 +72,10 @@ export class GameScene extends Phaser.Scene {
   /** Telegraph markers by scheduled-event id; hidden together with the board. */
   private markerLayer!: Phaser.GameObjects.Container;
   private markers = new Map<number, Phaser.GameObjects.Container>();
+  /** Preallocated telegraph glyphs per event kind (2 each: two events can overlap from level 30). */
+  private glyphPools = new Map<DynamicKind, SlotPool<Phaser.GameObjects.Text>>();
+  /** The pooled glyph a live marker holds, returned to its pool on removal. */
+  private markerGlyphs = new Map<number, { kind: DynamicKind; text: Phaser.GameObjects.Text }>();
   /** Short-lived "applied" flash objects, so a rebuild/clear can drop them. */
   private flashFx = new Set<Phaser.GameObjects.GameObject>();
   private highlights!: Phaser.GameObjects.Graphics;
@@ -99,6 +107,8 @@ export class GameScene extends Phaser.Scene {
     this.rects = [];
     this.boardTex = null;
     this.markers = new Map();
+    this.glyphPools = new Map();
+    this.markerGlyphs = new Map();
     this.flashFx = new Set();
     this.inputLockedUntil = 0;
     this.lastSkipEnabled = null;
@@ -115,6 +125,14 @@ export class GameScene extends Phaser.Scene {
     this.board = this.add.container(0, 0).setVisible(false);
     this.boardTex = this.add.renderTexture(0, 0, width, height).setOrigin(0, 0);
     this.markerLayer = this.add.container(0, 0);
+    for (const kind of ['mop', 'arrive', 'leave'] as const) {
+      const { glyph, tint } = shadowFor(kind);
+      const texts = [0, 1].map(() =>
+        makeText(this, 0, 0, GLYPH_PX, glyph).setColor(`#${tint.toString(16).padStart(6, '0')}`).setVisible(false),
+      );
+      for (const t of texts) this.markerLayer.add(t);
+      this.glyphPools.set(kind, new SlotPool(texts));
+    }
     this.highlights = this.add.graphics();
     this.door = this.add.container(DOOR_RECT.x, DOOR_RECT.y);
     if (hasTexture(this, 'door')) {
@@ -443,7 +461,6 @@ export class GameScene extends Phaser.Scene {
   private addMarker(id: number, kind: DynamicKind, index: number): void {
     const r = this.rects[index];
     if (!r || this.markers.has(id)) return;
-    const { glyph, tint } = shadowFor(kind);
     const m = this.add.container(0, 0);
     if (hasTexture(this, 'shadow')) m.add(stretchImage(this, 'shadow', { x: r.x, y: r.y + r.h * 0.35, w: r.w, h: r.h * 0.65 }));
     else {
@@ -451,18 +468,30 @@ export class GameScene extends Phaser.Scene {
       outlinedRect(g, { x: r.x, y: r.y + r.h * 0.35, w: r.w, h: r.h * 0.65 }, PALETTE.outline, r.w * 0.3);
       m.add(g);
     }
-    m.add(makeText(this, r.x + r.w / 2, r.y + r.h * 0.12, Math.max(40, r.w * 1.1), glyph).setColor(`#${tint.toString(16).padStart(6, '0')}`));
     this.markerLayer.add(m);
+    // Glyph from the pool (no new Text/canvas texture mid-game); pool exhausted → shadow only.
+    const text = this.glyphPools.get(kind)?.acquire();
+    if (text) {
+      text.setPosition(r.x + r.w / 2, r.y + r.h * 0.12).setScale(Math.max(40, r.w * 1.1) / GLYPH_PX).setVisible(true);
+      this.markerLayer.bringToTop(text);
+      this.markerGlyphs.set(id, { kind, text });
+    }
     this.markers.set(id, m);
-    this.tweens.add({ targets: m, alpha: 0.45, duration: 350, yoyo: true, repeat: -1 });
+    this.tweens.add({ targets: text ? [m, text] : [m], alpha: 0.45, duration: 350, yoyo: true, repeat: -1 });
   }
 
   private removeMarker(id: number): void {
     const m = this.markers.get(id);
     if (!m) return;
-    this.tweens.killTweensOf(m);
+    const g = this.markerGlyphs.get(id);
+    this.tweens.killTweensOf(g ? [m, g.text] : [m]);
     m.destroy();
     this.markers.delete(id);
+    if (g) {
+      g.text.setVisible(false).setAlpha(1);
+      this.glyphPools.get(g.kind)?.release(g.text);
+      this.markerGlyphs.delete(id);
+    }
   }
 
   private clearMarkers(): void {
