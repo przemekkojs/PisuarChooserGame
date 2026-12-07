@@ -9,6 +9,8 @@ import { backAction } from '../backAction';
 import { onBackButton } from '../lifecycle';
 import { music } from '../music';
 import { getSettings, getSettingsStore } from '../settings';
+import { SettingsOverlay } from './SettingsOverlay';
+import { GEAR_RECT } from './settingsLayout';
 
 export interface StartSceneData {
   session: Session;
@@ -30,6 +32,7 @@ const START_LOCK_MS = 300;
 export class StartScene extends Phaser.Scene {
   private session!: Session;
   private lockedUntil = 0;
+  private settingsOverlay!: SettingsOverlay;
 
   constructor() {
     super('StartScene');
@@ -58,9 +61,16 @@ export class StartScene extends Phaser.Scene {
       makeText(this, cx, b.rect.y + 195, 48, `Rekord: ${records[b.d]}`).setColor(PALETTE.textDim);
     }
 
+    this.drawGear();
+    this.settingsOverlay = new SettingsOverlay(this, () => {
+      this.lockedUntil = this.time.now + START_LOCK_MS;
+    });
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onTap(p.x, p.y));
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.settingsOverlay.pointerMove(p.x));
+    this.input.on('pointerup', () => this.settingsOverlay.pointerUp());
     const offBack = onBackButton(() => {
-      if (backAction('start', false) === 'exit') void App.exitApp();
+      if (this.settingsOverlay.visible) this.settingsOverlay.hide();
+      else if (backAction('start', false) === 'exit') void App.exitApp();
     });
     // Music: one global loop; the volume follows the settings live.
     music.setVolume(getSettings().musicVolume);
@@ -72,8 +82,28 @@ export class StartScene extends Phaser.Scene {
     });
   }
 
+  /** Gear button drawn from shapes (a ring with teeth); opens the settings window. */
+  private drawGear(): void {
+    const cx = GEAR_RECT.x + GEAR_RECT.w / 2;
+    const cy = GEAR_RECT.y + GEAR_RECT.h / 2;
+    this.add.rectangle(cx, cy, GEAR_RECT.w, GEAR_RECT.h, PALETTE.button).setStrokeStyle(6, PALETTE.outline);
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      this.add
+        .rectangle(cx + Math.cos(a) * 36, cy + Math.sin(a) * 36, 20, 12, 0xdfe6ee)
+        .setRotation(a);
+    }
+    this.add.circle(cx, cy, 28, 0xdfe6ee);
+    this.add.circle(cx, cy, 12, PALETTE.button);
+  }
+
   private onTap(x: number, y: number): void {
+    if (this.settingsOverlay.pointerDown(x, y)) return;
     if (this.time.now < this.lockedUntil) return;
+    if (contains(GEAR_RECT, x, y)) {
+      this.settingsOverlay.show();
+      return;
+    }
     const b = BUTTONS.find((btn) => contains(btn.rect, x, y));
     if (!b) return;
     const data: GameSceneData = { session: this.session, game: this.session.newGame(b.d) };
