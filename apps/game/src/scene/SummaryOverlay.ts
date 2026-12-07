@@ -1,13 +1,14 @@
-import { BUTTON_CONFIRM, drawStyledButton, overlayBackground } from './buttonStyle';
+import { BUTTON_CONFIRM, BUTTON_MEDIUM, drawStyledButton, overlayBackground } from './buttonStyle';
+import { CharacterRig } from './CharacterRig';
+import { rigTexturesReady } from './RigLayer';
 import Phaser from 'phaser';
 import { motionTween } from './motion';
 import { t } from '../i18n';
 import type { GameState } from '@pisuar/core';
-import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
 import { contains, type Rect } from './layout';
 import { continueInfo } from './perkInfo';
-import { summaryInfo } from './summaryInfo';
-import { hasTexture, makeText, outlinedRect, PALETTE } from './placeholders';
+import { SUMMARY_HERO_RECT, SUMMARY_STATS_X, summaryButtons, summaryInfo } from './summaryInfo';
+import { makeText, PALETTE } from './placeholders';
 
 /**
  * Ignore taps on the summary for this long after it opens, so the tap that
@@ -16,81 +17,79 @@ import { hasTexture, makeText, outlinedRect, PALETTE } from './placeholders';
  */
 export const SUMMARY_LOCK_MS = 600;
 
-const PANEL_W = 1100;
-const PANEL_H = 540;
-const PANEL_RECT: Rect = { x: (GAME_WIDTH - PANEL_W) / 2, y: GAME_HEIGHT - PANEL_H - 40, w: PANEL_W, h: PANEL_H };
-const BTN_W = 460;
-const BTN_H = 130;
-const BTN_Y = PANEL_RECT.y + PANEL_H - BTN_H - 40;
-const CONTINUE_RECT: Rect = { x: GAME_WIDTH / 2 - BTN_W - 20, y: BTN_Y, w: BTN_W, h: BTN_H };
-const OK_RECT: Rect = { x: GAME_WIDTH / 2 + 20, y: BTN_Y, w: BTN_W, h: BTN_H };
+/** Top of the wet patch, as a fraction of the hero box height (the pants' crotch). */
+const STAIN_Y = 0.6;
+const SHAKE_PX = 6;
+const SHAKE_MS = 70;
 
 export interface SummaryHandlers {
   onContinue(): void;
   onOk(): void;
 }
 
-/** Game-over overlay: "Zsikałeś się!" animation, then solved levels, record, Kontynuuj / OK. */
+/**
+ * Game-over overlay: a big, very unhappy hero on the left (wet after a timeout),
+ * the run's stats to his right, then Kontynuuj (yellow, timeout only) and Menu (green).
+ */
 export class SummaryOverlay {
   private readonly root: Phaser.GameObjects.Container;
   private readonly panel: Phaser.GameObjects.Container;
-  /** Spreads over the pants: a stain rectangle (fallback) or the wet hero sprite. */
-  private readonly stain: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Image;
-  private readonly spreadsInY: boolean;
+  private readonly hero: CharacterRig | null = null;
+  /** Wet patch that spreads over the pants after a timeout. */
+  private readonly stain: Phaser.GameObjects.Ellipse;
+  private shake: Phaser.Tweens.Tween | null = null;
   private readonly titleText: Phaser.GameObjects.Text;
   private readonly solvedText: Phaser.GameObjects.Text;
   private readonly recordText: Phaser.GameObjects.Text;
   private readonly continueBg: Phaser.GameObjects.Graphics;
   private readonly continueText: Phaser.GameObjects.Text;
+  private readonly menuG: Phaser.GameObjects.Graphics;
+  private readonly menuText: Phaser.GameObjects.Text;
+  private buttons = summaryButtons(false);
   private lockedAt = 0;
   /** Scene time until which taps are ignored. */
   get lockedUntil(): number {
     return this.lockedAt;
   }
   private continueEnabled = false;
-  private lastContinueEnabled: boolean | null = null;
+  private lastLayout: string | null = null;
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly handlers: SummaryHandlers,
   ) {
-    const { width, height } = scene.scale;
+    const { width } = scene.scale;
     const add = scene.add;
+    const r = SUMMARY_HERO_RECT;
     this.root = add.container(0, 0).setDepth(100).setVisible(false);
     this.root.add(overlayBackground(scene));
-    this.titleText = makeText(scene, width / 2, 168, 76, t('summary.peed')).setColor(PALETTE.textBad);
+    this.titleText = makeText(scene, width / 2, 175, 84, t('summary.peed')).setColor(PALETTE.textBad);
     this.root.add(this.titleText);
 
-    const cx = width / 2;
-    if (hasTexture(scene, 'hero') && hasTexture(scene, 'hero_wet')) {
-      // Dry hero, then the wet one fades in over it while the lock runs.
-      const k = 0.65;
-      this.root.add(add.image(cx, 500, 'hero').setOrigin(0.5, 1).setScale(k));
-      this.stain = add.image(cx, 500, 'hero_wet').setOrigin(0.5, 1).setScale(k);
-      this.spreadsInY = false;
+    if (rigTexturesReady(scene, 'hero')) {
+      this.hero = new CharacterRig(scene, 'hero');
+      this.hero.place(r);
+      this.root.add(this.hero.container);
     } else {
-      // Placeholder hero: head, shirt, pants; a wet stain spreads over the pants.
-      const outline = <T extends Phaser.GameObjects.Shape>(r: T): T =>
-        r.setStrokeStyle(6, PALETTE.outline) as T;
-      this.root.add(outline(add.circle(cx, 230, 60, PALETTE.hand)));
-      this.root.add(outline(add.rectangle(cx, 380, 200, 200, PALETTE.hero)));
-      this.root.add(outline(add.rectangle(cx, 560, 200, 150, PALETTE.heroPants)));
-      this.stain = add.rectangle(cx, 500, 110, 120, PALETTE.wet).setOrigin(0.5, 0);
-      this.spreadsInY = true;
+      this.root.add(
+        add.rectangle(r.x + r.w / 2, r.y + r.h, r.w * 0.5, r.h * 0.9, PALETTE.hero).setOrigin(0.5, 1).setStrokeStyle(6, PALETTE.outline),
+      );
     }
+    this.stain = add.ellipse(r.x + r.w / 2, r.y + r.h * STAIN_Y, r.w * 0.2, r.h * 0.16, PALETTE.wet, 0.85).setOrigin(0.5, 0);
     this.root.add(this.stain);
 
     this.panel = add.container(0, 0);
-    const panelG = add.graphics();
-    outlinedRect(panelG, PANEL_RECT, PALETTE.panel, 24);
+    const label = (y: number, key: 'summary.solvedLabel' | 'summary.recordLabel') =>
+      makeText(scene, SUMMARY_STATS_X, y, 48, t(key)).setOrigin(0, 0.5).setColor(PALETTE.textDim);
+    const solvedLabel = label(320, 'summary.solvedLabel');
+    this.solvedText = makeText(scene, SUMMARY_STATS_X, 420, 140).setOrigin(0, 0.5);
+    const recordLabel = label(560, 'summary.recordLabel');
+    this.recordText = makeText(scene, SUMMARY_STATS_X, 660, 140).setOrigin(0, 0.5).setColor(PALETTE.textGood);
     this.continueBg = add.graphics();
-    const okG = add.graphics();
-    drawStyledButton(okG, OK_RECT, BUTTON_CONFIRM);
-    this.solvedText = makeText(scene, width / 2, PANEL_RECT.y + 90, 64);
-    this.recordText = makeText(scene, width / 2, PANEL_RECT.y + 190, 56).setColor(PALETTE.textDim);
-    this.continueText = makeText(scene, CONTINUE_RECT.x + BTN_W / 2, CONTINUE_RECT.y + BTN_H / 2, 44);
-    const okText = makeText(scene, OK_RECT.x + BTN_W / 2, OK_RECT.y + BTN_H / 2, 64, 'OK');
-    this.panel.add([panelG, this.solvedText, this.recordText, this.continueBg, this.continueText, okG, okText]);
+    this.continueText = makeText(scene, 0, 0, 52);
+    this.menuG = add.graphics();
+    this.menuText = makeText(scene, 0, 0, 60, t('summary.menu'));
+    this.panel.add([solvedLabel, this.solvedText, recordLabel, this.recordText, this.continueBg, this.continueText, this.menuG, this.menuText]);
     this.root.add(this.panel);
   }
 
@@ -104,15 +103,13 @@ export class SummaryOverlay {
     this.refresh(s);
     this.root.setVisible(true);
     this.panel.setAlpha(0);
+    this.startHero();
     if (!summaryInfo(s).wet) {
-      // Voluntary end of turn: no accident, so no stain / wet hero.
-      this.stain.setAlpha(0);
-    } else if (this.spreadsInY) {
-      this.stain.setScale(1, 0).setAlpha(0.9);
-      motionTween(this.scene, { targets: this.stain, scaleY: 1, duration: SUMMARY_LOCK_MS, ease: 'Sine.easeOut' });
+      // Voluntary end of turn: no accident, so no stain.
+      this.stain.setVisible(false);
     } else {
-      this.stain.setAlpha(0);
-      motionTween(this.scene, { targets: this.stain, alpha: 1, duration: SUMMARY_LOCK_MS, ease: 'Sine.easeOut' });
+      this.stain.setVisible(true).setScale(1, 0);
+      motionTween(this.scene, { targets: this.stain, scaleY: 1, duration: SUMMARY_LOCK_MS, ease: 'Sine.easeOut' });
     }
     motionTween(this.scene, {
       targets: this.panel,
@@ -124,7 +121,31 @@ export class SummaryOverlay {
 
   hide(): void {
     this.scene.tweens.killTweensOf([this.stain, this.panel]);
+    this.stopHero();
     this.root.setVisible(false);
+  }
+
+  /** Hung head, stiff arms, and a small angry tremble. */
+  private startHero(): void {
+    if (!this.hero) return;
+    this.stopHero();
+    this.hero.place(SUMMARY_HERO_RECT);
+    this.hero.setPose('upset');
+    const x = this.hero.container.x;
+    this.shake = motionTween(this.scene, {
+      targets: this.hero.container,
+      x: { from: x - SHAKE_PX, to: x + SHAKE_PX },
+      duration: SHAKE_MS,
+      ease: 'Sine.easeInOut',
+      yoyo: true,
+      repeat: -1,
+    });
+  }
+
+  private stopHero(): void {
+    this.shake?.stop();
+    this.shake = null;
+    this.hero?.stop();
   }
 
   /** Texts and the Kontynuuj state from a state snapshot. */
@@ -133,17 +154,25 @@ export class SummaryOverlay {
     const sum = summaryInfo(s);
     this.titleText.setText(sum.title).setColor(sum.wet ? PALETTE.textBad : PALETTE.text);
     this.continueEnabled = info.enabled;
-    this.solvedText.setText(t('summary.solved', { n: s.playerLevel }));
-    this.recordText.setText(t('common.record', { n: s.record }));
+    this.solvedText.setText(String(s.playerLevel));
+    this.recordText.setText(String(s.record));
     this.continueText.setText(info.label);
     // After a voluntary "Zakończ turę" there is no Kontynuuj at all.
-    this.continueBg.setVisible(!s.endedByPlayer);
-    this.continueText.setVisible(!s.endedByPlayer);
-    if (info.enabled !== this.lastContinueEnabled) {
-      this.lastContinueEnabled = info.enabled;
+    const layout = `${s.endedByPlayer}|${info.enabled}`;
+    if (layout === this.lastLayout) return;
+    this.lastLayout = layout;
+    this.buttons = summaryButtons(s.endedByPlayer);
+    const { menu, cont } = this.buttons;
+    this.menuG.clear();
+    drawStyledButton(this.menuG, menu, BUTTON_CONFIRM);
+    this.menuText.setPosition(menu.x + menu.w / 2, menu.y + menu.h / 2);
+    this.continueBg.clear();
+    this.continueBg.setVisible(cont !== null);
+    this.continueText.setVisible(cont !== null);
+    if (cont) {
+      drawStyledButton(this.continueBg, cont, info.enabled ? BUTTON_MEDIUM : PALETTE.buttonDisabled);
+      this.continueText.setPosition(cont.x + cont.w / 2, cont.y + cont.h / 2);
       this.continueText.setColor(info.enabled ? PALETTE.text : PALETTE.textDim);
-      this.continueBg.clear();
-      outlinedRect(this.continueBg, CONTINUE_RECT, info.enabled ? PALETTE.button : PALETTE.buttonDisabled);
     }
   }
 
@@ -151,9 +180,10 @@ export class SummaryOverlay {
   tap(x: number, y: number): boolean {
     if (!this.root.visible) return false;
     if (this.scene.time.now < this.lockedAt) return true;
-    if (contains(CONTINUE_RECT, x, y)) {
+    const { menu, cont } = this.buttons;
+    if (cont && contains(cont, x, y)) {
       if (this.continueEnabled) this.handlers.onContinue();
-    } else if (contains(OK_RECT, x, y)) {
+    } else if (contains(menu, x, y)) {
       this.handlers.onOk();
     }
     return true;

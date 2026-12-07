@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PART_NAMES, RIGS, RIG_KINDS, idleExtra, idlePhase, idleSpec, partTextureKey, poseFor, rigKindOf } from '../src/scene/rigData';
 import type { Pose } from '../src/scene/rigData';
 
-const POSES: Pose[] = ['idle', 'happy', 'slip', 'sick', 'stare', 'brawl', 'needy'];
+const POSES: Pose[] = ['idle', 'happy', 'slip', 'sick', 'stare', 'brawl', 'needy', 'upset'];
 
 describe('rigData', () => {
   it('has valid parts for every kind', () => {
@@ -81,5 +81,14 @@ describe('needy pose', () => {
     expect(r.armL.angle).toBeLessThan(0);
     expect(r.armR.angle).toBeLessThan(0);
     expect(r.head.angle).not.toBe(0);
+  });
+});
+
+describe('upset pose', () => {
+  it('drops the head and holds both arms stiffly out', () => {
+    const r = poseFor('hero', 'upset');
+    expect(r.head.angle).toBeGreaterThan(0);
+    expect(r.armL.angle).toBeGreaterThan(0);
+    expect(r.armR.angle).toBeGreaterThan(0);
   });
 });

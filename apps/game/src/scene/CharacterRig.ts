@@ -6,7 +6,7 @@ import { PART_NAMES, RIGS, idleExtra, idleSpec, partTextureKey, poseFor } from '
 import type { PartName, Pose, RigKind } from './rigData';
 
 const POSE_MS = 180;
-const LOOP_POSES: ReadonlySet<Pose> = new Set<Pose>(['happy', 'brawl', 'needy']);
+const LOOP_POSES: ReadonlySet<Pose> = new Set<Pose>(['happy', 'brawl', 'needy', 'upset']);
 
 /** Cut-out character: body, head and two arms assembled in a figure box, posed with tweens. */
 export class CharacterRig {
