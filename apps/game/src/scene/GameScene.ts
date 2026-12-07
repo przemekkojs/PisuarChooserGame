@@ -16,7 +16,6 @@ import {
   hasTexture,
   makeText,
   occupantLabel,
-  occupantTextureKey,
   outlinedRect,
   PALETTE,
   stretchImage,
@@ -29,6 +28,8 @@ import { perfEnabled } from '../perfStats';
 import { PerfOverlay } from './PerfOverlay';
 import { SlotPool } from './markerPool';
 import { ReactionFx } from './ReactionFx';
+import { RigLayer, rigTexturesReady } from './RigLayer';
+import { rigKindOf } from './rigData';
 import { t } from '../i18n';
 import { cameraFlash, cameraShake, motionTween } from './motion';
 import { canSkipResult, type ResultKind } from './resultSkip';
@@ -75,6 +76,8 @@ export class GameScene extends Phaser.Scene {
   /** The baked static board: one image per frame instead of ~50 objects + Graphics. */
   private boardTex: Phaser.GameObjects.RenderTexture | null = null;
   /** Telegraph markers by scheduled-event id; hidden together with the board. */
+  /** Live occupant figures above the baked board, below the markers. */
+  private rigLayer!: RigLayer;
   private markerLayer!: Phaser.GameObjects.Container;
   private markers = new Map<number, Phaser.GameObjects.Container>();
   /** Preallocated telegraph glyphs per event kind (2 each: two events can overlap from level 30). */
@@ -116,6 +119,7 @@ export class GameScene extends Phaser.Scene {
     this.run = data.game;
     this.rects = [];
     this.boardTex = null;
+    this.rigLayer = undefined as unknown as RigLayer;
     this.resultTimer = null;
     this.resultKind = null;
     this.markers = new Map();
@@ -136,6 +140,7 @@ export class GameScene extends Phaser.Scene {
 
     this.board = this.add.container(0, 0).setVisible(false);
     this.boardTex = this.add.renderTexture(0, 0, width, height).setOrigin(0, 0);
+    this.rigLayer = new RigLayer(this);
     this.markerLayer = this.add.container(0, 0);
     this.reactionFx = new ReactionFx(this);
     for (const kind of ['mop', 'arrive', 'leave'] as const) {
@@ -329,7 +334,7 @@ export class GameScene extends Phaser.Scene {
             this.reactionFx.playOccupied(
               occupiedReaction(ev.occupant),
               this.rects[ev.index]!,
-              occupantTextureKey(ev.occupant),
+              '',
             );
           }
           this.flashTimer();
@@ -414,6 +419,7 @@ export class GameScene extends Phaser.Scene {
     // drawn once into a texture and the build objects are dropped.
     const tex = this.boardTex;
     if (!tex) return;
+    this.rigLayer.sync(board, this.rects, (k) => rigTexturesReady(this, k));
     this.board.setVisible(true);
     tex.clear();
     tex.draw(this.board);
@@ -425,13 +431,13 @@ export class GameScene extends Phaser.Scene {
   private drawSlotView(g: Phaser.GameObjects.Graphics, r: Rect, slot: Slot): void {
     const floorKey = slot.floor !== 'clean' ? `floor_${slot.floor}` : '';
     const kind = slot.occupant?.kind;
-    const personKey = kind ? occupantTextureKey(kind) : '';
+    const rigKind = kind ? rigKindOf(kind) : null;
     const oos = kind === 'outOfOrder';
     const baseKey = oos ? 'urinal_oos' : 'urinal';
     const art =
       hasTexture(this, baseKey) &&
       (floorKey === '' || hasTexture(this, floorKey)) &&
-      (personKey === '' || hasTexture(this, personKey));
+      (rigKind === null || rigTexturesReady(this, rigKind));
     if (!art) {
       drawSlot(g, r, slot);
       // `gap` already has its forbidden glyph drawn by `drawSlot` ('⊘' may be tofu).
@@ -452,9 +458,8 @@ export class GameScene extends Phaser.Scene {
       const glyph = this.add.graphics();
       this.board.add(glyph);
       drawForbidden(glyph, r.x + r.w / 2, r.y + r.h * 0.6, r.w * 0.3);
-    } else if (personKey && !oos) {
-      this.board.add(containImage(this, personKey, { x: r.x + r.w * 0.1, y: r.y, w: r.w * 0.8, h: r.h * 0.75 }));
     }
+    // Occupants are live rigs (RigLayer), not part of the bake.
   }
 
   private refreshHud(s: Readonly<GameState>): void {
@@ -491,6 +496,7 @@ export class GameScene extends Phaser.Scene {
 
   private setBoardVisible(v: boolean): void {
     this.boardTex?.setVisible(v);
+    this.rigLayer.container.setVisible(v);
     this.markerLayer.setVisible(v);
   }
 

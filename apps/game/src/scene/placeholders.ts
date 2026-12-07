@@ -95,20 +95,6 @@ export function occupantColor(kind: OccupantKind): number {
   }
 }
 
-/** Texture key of an occupant kind, or '' when it has none (`gap` is drawn from shapes). */
-export function occupantTextureKey(kind: OccupantKind): string {
-  switch (kind) {
-    case 'plain': return 'person';
-    case 'smelly': return 'person_smelly';
-    case 'parent': return 'person_parent';
-    case 'child': return 'person_child';
-    case 'shy': return 'person_shy';
-    case 'splasher': return 'person_splasher';
-    case 'outOfOrder': return 'urinal_oos';
-    case 'gap': return '';
-  }
-}
-
 /** The 'forbidden' glyph of a gap slot: a trap-coloured ring with a slash. */
 export function drawForbidden(g: Phaser.GameObjects.Graphics, cx: number, cy: number, radius: number): void {
   g.lineStyle(Math.max(OUTLINE_PX, radius * 0.28), PALETTE.trap, 1);
