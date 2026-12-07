@@ -1,8 +1,9 @@
 import type Phaser from 'phaser';
-import type { Board, Slot } from '@pisuar/core';
-import { floorStripH, urinalRects, type Rect } from './layout';
+import type { Board } from '@pisuar/core';
+import { urinalRects, type Rect } from './layout';
+import { drawSlot, showFloor, type FloorToggles } from './slotView';
 import { createMenuToilet, nextMenuDelayMs, type MenuChange, type MenuToilet } from './menuToilet';
-import { containImage, hasTexture, PALETTE, stretchImage } from './placeholders';
+import { hasTexture, stretchImage } from './placeholders';
 import { RigLayer, rigTexturesReady } from './RigLayer';
 import { BoardFx } from './BoardFx';
 import { rigKindOf } from './rigData';
@@ -16,16 +17,13 @@ const DIM_ALPHA = 0.55;
 const FADE_MS = 400;
 const SLIDE_PX = 50;
 
-type FloorKind = 'clean' | 'wet' | 'pee';
-const FLOOR_KINDS: FloorKind[] = ['clean', 'wet', 'pee'];
-type Toggle = Phaser.GameObjects.GameObject & { setVisible(v: boolean): unknown };
 
 /** Dimmed, slowly changing toilet drawn behind the main menu. Cosmetic: Math.random only. */
 export class MenuBackdrop {
   private toilet: MenuToilet | null = null;
   private rects: Rect[] = [];
   private objects: Phaser.GameObjects.GameObject[] = [];
-  private floors: Record<FloorKind, Toggle>[] = [];
+  private floors: FloorToggles[] = [];
   private rigLayer: RigLayer | null = null;
   private boardFx: BoardFx | null = null;
   private timer: Phaser.Time.TimerEvent | null = null;
@@ -47,7 +45,9 @@ export class MenuBackdrop {
       const floorH = IMAGE_SIZES.bg_floor!.h;
       this.track(stretchImage(scene, 'bg_floor', { x: 0, y: height - floorH, w: width, h: floorH }));
     }
-    board.forEach((slot, i) => this.buildSlot(slot, this.rects[i]!, i));
+    board.forEach((slot, i) => {
+      this.floors[i] = drawSlot(scene, slot, this.rects[i]!, (o) => this.track(o));
+    });
 
     this.rigLayer = new RigLayer(scene);
     this.boardFx = new BoardFx(scene);
@@ -104,35 +104,6 @@ export class MenuBackdrop {
     return kind !== null && rigTexturesReady(this.scene, kind);
   }
 
-  /** Floor strips (all three variants, one visible), then the urinal, for one slot. */
-  private buildSlot(slot: Slot, r: Rect, i: number): void {
-    const { scene } = this;
-    const strip = { x: r.x - 4, y: r.y + r.h, w: r.w + 8, h: floorStripH(r) };
-    const variants = {} as Record<FloorKind, Toggle>;
-    for (const f of FLOOR_KINDS) {
-      const key = `floor_${f}`;
-      variants[f] =
-        f !== 'clean' && hasTexture(scene, key)
-          ? this.track(stretchImage(scene, key, strip))
-          : this.track(
-              scene.add.rectangle(strip.x + strip.w / 2, strip.y + strip.h / 2, strip.w, strip.h, PALETTE.floor[f]),
-            );
-    }
-    this.floors[i] = variants;
-    this.showFloor(i, slot.floor);
-    const baseKey = slot.occupant?.kind === 'outOfOrder' ? 'urinal_oos' : 'urinal';
-    if (hasTexture(scene, baseKey)) {
-      this.track(containImage(scene, baseKey, { x: r.x, y: r.y + r.h * 0.35, w: r.w, h: r.h * 0.65 }));
-    } else {
-      this.track(scene.add.rectangle(r.x + r.w / 2, r.y + r.h * 0.65, r.w, r.h * 0.65, PALETTE.urinal));
-    }
-  }
-
-  private showFloor(i: number, floor: FloorKind): void {
-    const variants = this.floors[i]!;
-    for (const f of FLOOR_KINDS) variants[f].setVisible(f === floor);
-  }
-
   private schedule(): void {
     this.timer = this.scene.time.delayedCall(nextMenuDelayMs(Math.random()), () => this.tick());
   }
@@ -150,7 +121,7 @@ export class MenuBackdrop {
     const r = this.rects[change.index];
     if (!rigLayer || !boardFx || !r) return;
     const slot = change.board[change.index]!;
-    this.showFloor(change.index, slot.floor);
+    showFloor(this.floors[change.index]!, slot.floor);
     if (change.kind === 'arrive') {
       const kind = slot.occupant ? rigKindOf(slot.occupant.kind) : null;
       if (kind && rigTexturesReady(this.scene, kind)) {
