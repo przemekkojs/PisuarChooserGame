@@ -17,8 +17,6 @@ import { makeText, PALETTE } from './placeholders';
  */
 export const SUMMARY_LOCK_MS = 600;
 
-/** Top of the wet patch, as a fraction of the hero box height (the pants' crotch). */
-const STAIN_Y = 0.6;
 const SHAKE_PX = 6;
 const SHAKE_MS = 70;
 
@@ -28,15 +26,13 @@ export interface SummaryHandlers {
 }
 
 /**
- * Game-over overlay: a big, very unhappy hero on the left (wet after a timeout),
+ * Game-over overlay: a big, very unhappy hero on the left,
  * the run's stats to his right, then Kontynuuj (yellow, timeout only) and Menu (green).
  */
 export class SummaryOverlay {
   private readonly root: Phaser.GameObjects.Container;
   private readonly panel: Phaser.GameObjects.Container;
   private readonly hero: CharacterRig | null = null;
-  /** Wet patch that spreads over the pants after a timeout. */
-  private readonly stain: Phaser.GameObjects.Ellipse;
   private shake: Phaser.Tweens.Tween | null = null;
   private readonly titleText: Phaser.GameObjects.Text;
   private readonly solvedText: Phaser.GameObjects.Text;
@@ -75,8 +71,6 @@ export class SummaryOverlay {
         add.rectangle(r.x + r.w / 2, r.y + r.h, r.w * 0.5, r.h * 0.9, PALETTE.hero).setOrigin(0.5, 1).setStrokeStyle(6, PALETTE.outline),
       );
     }
-    this.stain = add.ellipse(r.x + r.w / 2, r.y + r.h * STAIN_Y, r.w * 0.2, r.h * 0.16, PALETTE.wet, 0.85).setOrigin(0.5, 0);
-    this.root.add(this.stain);
 
     this.panel = add.container(0, 0);
     const label = (y: number, key: 'summary.solvedLabel' | 'summary.recordLabel') =>
@@ -98,19 +92,12 @@ export class SummaryOverlay {
   }
 
   show(s: Readonly<GameState>): void {
-    this.scene.tweens.killTweensOf([this.stain, this.panel]);
+    this.scene.tweens.killTweensOf(this.panel);
     this.lockedAt = this.scene.time.now + SUMMARY_LOCK_MS;
     this.refresh(s);
     this.root.setVisible(true);
     this.panel.setAlpha(0);
     this.startHero();
-    if (!summaryInfo(s).wet) {
-      // Voluntary end of turn: no accident, so no stain.
-      this.stain.setVisible(false);
-    } else {
-      this.stain.setVisible(true).setScale(1, 0);
-      motionTween(this.scene, { targets: this.stain, scaleY: 1, duration: SUMMARY_LOCK_MS, ease: 'Sine.easeOut' });
-    }
     motionTween(this.scene, {
       targets: this.panel,
       alpha: 1,
@@ -120,7 +107,7 @@ export class SummaryOverlay {
   }
 
   hide(): void {
-    this.scene.tweens.killTweensOf([this.stain, this.panel]);
+    this.scene.tweens.killTweensOf(this.panel);
     this.stopHero();
     this.root.setVisible(false);
   }
