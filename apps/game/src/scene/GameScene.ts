@@ -61,7 +61,10 @@ export class GameScene extends Phaser.Scene {
   private session!: Session;
   private rects: Rect[] = [];
 
+  /** Build buffer for the static board; drawn once into `boardTex` and never shown itself. */
   private board!: Phaser.GameObjects.Container;
+  /** The baked static board: one image per frame instead of ~50 objects + Graphics. */
+  private boardTex: Phaser.GameObjects.RenderTexture | null = null;
   /** Telegraph markers by scheduled-event id; hidden together with the board. */
   private markerLayer!: Phaser.GameObjects.Container;
   private markers = new Map<number, Phaser.GameObjects.Container>();
@@ -94,6 +97,7 @@ export class GameScene extends Phaser.Scene {
     this.session = data.session;
     this.run = data.game;
     this.rects = [];
+    this.boardTex = null;
     this.markers = new Map();
     this.flashFx = new Set();
     this.inputLockedUntil = 0;
@@ -108,7 +112,8 @@ export class GameScene extends Phaser.Scene {
     else this.add.rectangle(width / 2, height * 0.5, width, height * 0.7, PALETTE.wall);
     if (hasTexture(this, 'bg_floor')) stretchImage(this, 'bg_floor', { x: 0, y: height - FLOOR_H, w: width, h: FLOOR_H });
 
-    this.board = this.add.container(0, 0);
+    this.board = this.add.container(0, 0).setVisible(false);
+    this.boardTex = this.add.renderTexture(0, 0, width, height).setOrigin(0, 0);
     this.markerLayer = this.add.container(0, 0);
     this.highlights = this.add.graphics();
     this.door = this.add.container(DOOR_RECT.x, DOOR_RECT.y);
@@ -350,6 +355,15 @@ export class GameScene extends Phaser.Scene {
     const g = this.add.graphics();
     this.board.add(g);
     board.forEach((slot, i) => this.drawSlotView(g, this.rects[i]!, slot));
+    // Bake: Phaser re-runs every Graphics command each frame, so the static board is
+    // drawn once into a texture and the build objects are dropped.
+    const tex = this.boardTex;
+    if (!tex) return;
+    this.board.setVisible(true);
+    tex.clear();
+    tex.draw(this.board);
+    this.board.setVisible(false);
+    this.board.removeAll(true);
   }
 
   /** One slot from textures where they exist, else the placeholder shapes. */
@@ -421,7 +435,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private setBoardVisible(v: boolean): void {
-    this.board.setVisible(v);
+    this.boardTex?.setVisible(v);
     this.markerLayer.setVisible(v);
   }
 
