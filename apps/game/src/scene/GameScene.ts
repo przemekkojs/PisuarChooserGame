@@ -28,6 +28,7 @@ import { perfEnabled } from '../perfStats';
 import { PerfOverlay } from './PerfOverlay';
 import { SlotPool } from './markerPool';
 import { ReactionFx } from './ReactionFx';
+import { BoardFx } from './BoardFx';
 import { RigLayer, rigTexturesReady } from './RigLayer';
 import { rigKindOf } from './rigData';
 import { t } from '../i18n';
@@ -78,6 +79,7 @@ export class GameScene extends Phaser.Scene {
   /** Telegraph markers by scheduled-event id; hidden together with the board. */
   /** Live occupant figures above the baked board, below the markers. */
   private rigLayer!: RigLayer;
+  private boardFx!: BoardFx;
   private markerLayer!: Phaser.GameObjects.Container;
   private markers = new Map<number, Phaser.GameObjects.Container>();
   /** Preallocated telegraph glyphs per event kind (2 each: two events can overlap from level 30). */
@@ -120,6 +122,7 @@ export class GameScene extends Phaser.Scene {
     this.rects = [];
     this.boardTex = null;
     this.rigLayer = undefined as unknown as RigLayer;
+    this.boardFx = undefined as unknown as BoardFx;
     this.resultTimer = null;
     this.resultKind = null;
     this.markers = new Map();
@@ -141,6 +144,7 @@ export class GameScene extends Phaser.Scene {
     this.board = this.add.container(0, 0).setVisible(false);
     this.boardTex = this.add.renderTexture(0, 0, width, height).setOrigin(0, 0);
     this.rigLayer = new RigLayer(this);
+    this.boardFx = new BoardFx(this);
     this.markerLayer = this.add.container(0, 0);
     this.reactionFx = new ReactionFx(this);
     for (const kind of ['mop', 'arrive', 'leave'] as const) {
@@ -420,6 +424,7 @@ export class GameScene extends Phaser.Scene {
     const tex = this.boardTex;
     if (!tex) return;
     this.rigLayer.sync(board, this.rects, (k) => rigTexturesReady(this, k));
+    this.boardFx.setBoard(board, this.rects);
     this.board.setVisible(true);
     tex.clear();
     tex.draw(this.board);
@@ -497,6 +502,7 @@ export class GameScene extends Phaser.Scene {
   private setBoardVisible(v: boolean): void {
     this.boardTex?.setVisible(v);
     this.rigLayer.container.setVisible(v);
+    this.boardFx.setVisible(v);
     this.markerLayer.setVisible(v);
   }
 
