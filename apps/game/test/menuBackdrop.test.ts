@@ -59,6 +59,27 @@ describe('MenuBackdrop with animations enabled', () => {
     expect(timers).toHaveLength(2);
   });
 
+  it('stops scheduling once animations get disabled, and resumes when re-enabled', async () => {
+    const { scene, pending } = fakeScene();
+    const b = new MenuBackdrop(scene);
+    b.start();
+    const store = createSettingsStore(backend, false);
+    await store.load();
+    installSettings(store);
+    b.stop();
+    b.start();
+    await store.update({ animationsDisabled: true });
+    expect(pending()).toHaveLength(0);
+    await store.update({ animationsDisabled: false });
+    expect(pending()).toHaveLength(1);
+    const t = pending()[0]!;
+    t.removed = true;
+    await store.update({ animationsDisabled: true });
+    t.fn();
+    expect(pending()).toHaveLength(0);
+    b.stop();
+  });
+
   it('stop removes the pending timer and is safe to repeat', () => {
     const { scene, pending } = fakeScene();
     const b = new MenuBackdrop(scene);

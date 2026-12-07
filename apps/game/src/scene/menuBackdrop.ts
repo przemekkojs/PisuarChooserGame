@@ -7,7 +7,7 @@ import { RigLayer, rigTexturesReady } from './RigLayer';
 import { BoardFx } from './BoardFx';
 import { rigKindOf } from './rigData';
 import { motionTween } from './motion';
-import { getSettings } from '../settings';
+import { getSettings, getSettingsStore } from '../settings';
 import { IMAGE_SIZES } from '../assets';
 
 /** The row sits lower than the centre so it shows behind the difficulty buttons. */
@@ -29,6 +29,7 @@ export class MenuBackdrop {
   private rigLayer: RigLayer | null = null;
   private boardFx: BoardFx | null = null;
   private timer: Phaser.Time.TimerEvent | null = null;
+  private offSettings: (() => void) | null = null;
 
   constructor(private readonly scene: Phaser.Scene) {}
 
@@ -55,12 +56,21 @@ export class MenuBackdrop {
     this.track(scene.add.rectangle(width / 2, height / 2, width, height, 0x000000, DIM_ALPHA));
 
     if (!getSettings().animationsDisabled) this.schedule();
+    // The settings window lives on this scene: follow the animations toggle live.
+    this.offSettings =
+      getSettingsStore()?.subscribe((st) => {
+        if (st.animationsDisabled) {
+          this.timer?.remove(false);
+          this.timer = null;
+        } else if (!this.timer && this.toilet) this.schedule();
+      }) ?? null;
   }
 
   stop(): void {
+    this.offSettings?.();
+    this.offSettings = null;
     this.timer?.remove(false);
     this.timer = null;
-    this.scene.tweens.killTweensOf(this.objects);
     this.scene.tweens.killTweensOf(this.rigContainers());
     this.boardFx?.clear();
     this.rigLayer?.clear();
@@ -128,6 +138,8 @@ export class MenuBackdrop {
   }
 
   private tick(): void {
+    this.timer = null;
+    if (getSettings().animationsDisabled) return;
     const change = this.toilet?.step() ?? null;
     if (change) this.apply(change);
     this.schedule();

@@ -73,6 +73,7 @@ export class RigLayer {
   private release(rig: LayerRig): void {
     rig.stop();
     rig.setVisible(false);
+    rig.container.alpha = 1;
     const list = this.free.get(rig.kind);
     if (list) list.push(rig);
     else this.free.set(rig.kind, [rig]);
