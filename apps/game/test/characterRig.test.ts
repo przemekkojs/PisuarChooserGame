@@ -96,6 +96,21 @@ describe('CharacterRig', () => {
     }
   });
 
+  it('startIdle adds extra tweens for trait kinds, none for plain, none when disabled', async () => {
+    const plain = fakeScene();
+    new CharacterRig(plain.scene, 'plain').startIdle(0);
+    const smelly = fakeScene();
+    new CharacterRig(smelly.scene, 'smelly').startIdle(0);
+    expect(smelly.tweens.length).toBeGreaterThan(plain.tweens.length);
+    expect(smelly.tweens.every((t) => t.config.repeat === -1)).toBe(true);
+    await setAnimationsDisabled(true);
+    const off = fakeScene();
+    const rig = new CharacterRig(off.scene, 'smelly');
+    rig.startIdle(0);
+    expect(off.tweens).toHaveLength(0);
+    expect(off.images.every((i) => i.angle === 0)).toBe(true);
+  });
+
   it('applies outward-positive arm angles, mirrored for the right arm', () => {
     const { scene, images, tweens } = fakeScene();
     const rig = new CharacterRig(scene, 'plain');

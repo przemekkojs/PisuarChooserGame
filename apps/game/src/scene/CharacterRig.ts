@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { Rect } from './layout';
 import { getSettings } from '../settings';
 import { motionTween } from './motion';
-import { PART_NAMES, RIGS, idleSpec, partTextureKey, poseFor } from './rigData';
+import { PART_NAMES, RIGS, idleExtra, idleSpec, partTextureKey, poseFor } from './rigData';
 import type { PartName, Pose, RigKind } from './rigData';
 
 const POSE_MS = 180;
@@ -99,6 +99,18 @@ export class CharacterRig {
         y: RIGS[this.kind].parts[name].y + spec.bodyDy,
         angle: this.angleFor(name, swing[name]),
         duration: half,
+        delay,
+        ease: 'Sine.easeInOut',
+        yoyo: true,
+        repeat: -1,
+      });
+    }
+    for (const x of idleExtra(this.kind)) {
+      const base = RIGS[this.kind].parts[x.part];
+      this.add({
+        targets: this.parts[x.part],
+        ...(x.property === 'angle' ? { angle: this.angleFor(x.part, x.amplitude) } : { y: base.y + x.amplitude }),
+        duration: x.periodMs / 2,
         delay,
         ease: 'Sine.easeInOut',
         yoyo: true,

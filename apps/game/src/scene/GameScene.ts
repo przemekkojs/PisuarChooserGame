@@ -76,11 +76,11 @@ export class GameScene extends Phaser.Scene {
   private board!: Phaser.GameObjects.Container;
   /** The baked static board: one image per frame instead of ~50 objects + Graphics. */
   private boardTex: Phaser.GameObjects.RenderTexture | null = null;
-  /** Telegraph markers by scheduled-event id; hidden together with the board. */
   /** Live occupant figures above the baked board, below the markers. */
   private rigLayer!: RigLayer;
   private boardFx!: BoardFx;
   private markerLayer!: Phaser.GameObjects.Container;
+  /** Telegraph markers by scheduled-event id; hidden together with the board. */
   private markers = new Map<number, Phaser.GameObjects.Container>();
   /** Preallocated telegraph glyphs per event kind (2 each: two events can overlap from level 30). */
   private glyphPools = new Map<DynamicKind, SlotPool<Phaser.GameObjects.Text>>();
@@ -146,7 +146,7 @@ export class GameScene extends Phaser.Scene {
     this.rigLayer = new RigLayer(this);
     this.boardFx = new BoardFx(this);
     this.markerLayer = this.add.container(0, 0);
-    this.reactionFx = new ReactionFx(this);
+    this.reactionFx = new ReactionFx(this, undefined, (rig) => this.rigLayer.isLive(rig));
     for (const kind of ['mop', 'arrive', 'leave'] as const) {
       const { glyph, tint } = shadowFor(kind);
       const texts = [0, 1].map(() =>
@@ -205,7 +205,7 @@ export class GameScene extends Phaser.Scene {
       offBack();
       this.perf?.destroy();
       this.perf = null;
-      this.reactionFx.clear();
+      this.reactionFx.dispose();
     });
 
     this.syncFromState();
@@ -418,12 +418,15 @@ export class GameScene extends Phaser.Scene {
     this.rects = urinalRects(board.length, width, height);
     const g = this.add.graphics();
     this.board.add(g);
-    board.forEach((slot, i) => this.drawSlotView(g, this.rects[i]!, slot));
+    const textured = new Set<number>();
+    board.forEach((slot, i) => {
+      if (this.drawSlotView(g, this.rects[i]!, slot)) textured.add(i);
+    });
     // Bake: Phaser re-runs every Graphics command each frame, so the static board is
     // drawn once into a texture and the build objects are dropped.
     const tex = this.boardTex;
     if (!tex) return;
-    this.rigLayer.sync(board, this.rects, (k) => rigTexturesReady(this, k));
+    this.rigLayer.sync(board, this.rects, (i) => textured.has(i));
     this.boardFx.setBoard(board, this.rects);
     this.board.setVisible(true);
     tex.clear();
@@ -433,7 +436,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** One slot from textures where they exist, else the placeholder shapes. */
-  private drawSlotView(g: Phaser.GameObjects.Graphics, r: Rect, slot: Slot): void {
+  /** Returns true when the textured art path was taken (so the live rig may be shown). */
+  private drawSlotView(g: Phaser.GameObjects.Graphics, r: Rect, slot: Slot): boolean {
     const floorKey = slot.floor !== 'clean' ? `floor_${slot.floor}` : '';
     const kind = slot.occupant?.kind;
     const rigKind = kind ? rigKindOf(kind) : null;
@@ -451,7 +455,7 @@ export class GameScene extends Phaser.Scene {
         marker.setText(occupantLabel(kind));
         this.board.add(marker);
       }
-      return;
+      return false;
     }
     const floorH = Math.max(24, r.h * 0.12);
     const strip = { x: r.x - 4, y: r.y + r.h, w: r.w + 8, h: floorH };
@@ -465,6 +469,7 @@ export class GameScene extends Phaser.Scene {
       drawForbidden(glyph, r.x + r.w / 2, r.y + r.h * 0.6, r.w * 0.3);
     }
     // Occupants are live rigs (RigLayer), not part of the bake.
+    return true;
   }
 
   private refreshHud(s: Readonly<GameState>): void {

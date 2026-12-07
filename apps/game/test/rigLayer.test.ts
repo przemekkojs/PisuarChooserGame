@@ -68,6 +68,23 @@ describe('RigLayer', () => {
     expect(made[0]!.startIdle).toHaveBeenCalledTimes(1);
   });
 
+  it('shows no rig for slots the predicate rejects', () => {
+    const { layer, makeRig } = setup();
+    layer.sync(board('plain', 'child'), rects(2), (i) => i === 1);
+    expect(layer.rigAt(0)).toBeNull();
+    expect(layer.rigAt(1)).not.toBeNull();
+    expect(makeRig).toHaveBeenCalledTimes(1);
+  });
+
+  it('isLive is true only while acquired', () => {
+    const { layer } = setup();
+    layer.sync(board('plain'), rects(1));
+    const rig = layer.rigAt(0);
+    expect(layer.isLive(rig)).toBe(true);
+    layer.clear();
+    expect(layer.isLive(rig)).toBe(false);
+  });
+
   it('clear releases all', () => {
     const { layer, made } = setup();
     layer.sync(board('plain', 'child'), rects(2));

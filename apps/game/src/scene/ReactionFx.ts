@@ -32,10 +32,13 @@ export class ReactionFx {
   private glyphs = new Map<string, SlotPool<Phaser.GameObjects.Text>>();
   private usedGlyphs: { glyph: string; text: Phaser.GameObjects.Text }[] = [];
   private timer: Phaser.Time.TimerEvent | null = null;
+  private disposed = false;
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly makeRig: () => HeroRig = () => new CharacterRig(scene, 'hero'),
+    /** Whether a foe rig is still the live one at its slot (false once a rebuild pooled it). */
+    private readonly isLive: (rig: FoeRig) => boolean = () => true,
   ) {
     for (const glyph of ['!', '?', '~']) {
       const texts = [0, 1].map(() => makeText(scene, 0, 0, GLYPH_PX, glyph).setDepth(DEPTH).setVisible(false));
@@ -92,6 +95,12 @@ export class ReactionFx {
     this.timer = this.scene.time.delayedCall(OCCUPIED_MS, () => this.clear());
   }
 
+  /** Scene shutdown: clear without restoring foe idles (their rigs are gone). */
+  dispose(): void {
+    this.disposed = true;
+    this.clear();
+  }
+
   /** Stop and destroy everything; return glyphs to their pools. Safe to call anytime, repeatedly. */
   clear(): void {
     this.timer?.remove(false);
@@ -107,6 +116,7 @@ export class ReactionFx {
       this.heroRig = null;
     }
     for (const foe of this.foes) {
+      if (this.disposed || !this.isLive(foe)) continue;
       foe.stop();
       foe.startIdle(Math.random() * 1000);
     }

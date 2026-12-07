@@ -82,6 +82,24 @@ describe('ReactionFx', () => {
     expect(heroes[0]!.destroy).toHaveBeenCalledTimes(1);
   });
 
+  it('dispose does not restart foe idles', () => {
+    const { fx } = setup();
+    const foe = fakeRig();
+    fx.playOccupied('brawl', rect, foe as any);
+    fx.dispose();
+    expect(foe.startIdle).not.toHaveBeenCalled();
+  });
+
+  it('a foe no longer live (released by a rebuild) is not restarted', () => {
+    const live = { v: true };
+    const fx = new ReactionFx(setup().scene as any, () => fakeRig() as any, () => live.v);
+    const foe = fakeRig();
+    fx.playOccupied('brawl', rect, foe as any);
+    live.v = false;
+    fx.clear();
+    expect(foe.startIdle).not.toHaveBeenCalled();
+  });
+
   it('brawl with a null foe still plays', () => {
     const { fx, heroes } = setup();
     fx.playOccupied('brawl', rect, null);

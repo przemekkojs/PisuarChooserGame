@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PART_NAMES, RIGS, RIG_KINDS, idlePhase, idleSpec, partTextureKey, poseFor, rigKindOf } from '../src/scene/rigData';
+import { PART_NAMES, RIGS, RIG_KINDS, idleExtra, idlePhase, idleSpec, partTextureKey, poseFor, rigKindOf } from '../src/scene/rigData';
 import type { Pose } from '../src/scene/rigData';
 
 const POSES: Pose[] = ['idle', 'happy', 'slip', 'sick', 'stare', 'brawl'];
@@ -57,5 +57,20 @@ describe('poseFor arm convention (outward-positive)', () => {
     expect([a('brawl').armL.angle, a('brawl').armR.angle]).toEqual([110, 110]);
     expect([a('sick').armL.angle, a('sick').armR.angle]).toEqual([-40, 0]);
     expect([a('stare').armL.angle, a('stare').armR.angle]).toEqual([0, 0]);
+  });
+});
+
+describe('idleExtra', () => {
+  it('trait kinds have an extra idle, plain and hero do not', () => {
+    for (const k of ['shy', 'smelly', 'splasher', 'child', 'parent'] as const) {
+      const extra = idleExtra(k);
+      expect(extra.length).toBeGreaterThan(0);
+      for (const x of extra) {
+        expect(x.periodMs).toBeGreaterThan(0);
+        expect(Math.abs(x.amplitude)).toBeLessThanOrEqual(60);
+      }
+    }
+    expect(idleExtra('plain')).toEqual([]);
+    expect(idleExtra('hero')).toEqual([]);
   });
 });

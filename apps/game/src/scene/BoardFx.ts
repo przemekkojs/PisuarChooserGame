@@ -33,7 +33,7 @@ export class BoardFx {
   }
 
   private make(w: number, h: number): Phaser.GameObjects.Ellipse {
-    const e = this.scene.add.ellipse(0, 0, w, h, 0xffffff).setVisible(false);
+    const e = this.scene.add.ellipse(0, 0, w, h, 0xffffff).setSmoothness(10).setVisible(false);
     this.container.add(e);
     return e;
   }

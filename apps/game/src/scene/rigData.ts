@@ -80,6 +80,30 @@ export function idleSpec(kind: RigKind): IdleSpec {
   }
 }
 
+/**
+ * Extra looping part motion on top of the shared breathing, per kind. The part tweens from its rest value to
+ * `amplitude` (angle in degrees, outward-positive for arms like poses; dy in px) and back over `periodMs`.
+ */
+export interface IdleExtra { part: PartName; property: 'angle' | 'dy'; amplitude: number; periodMs: number }
+
+export function idleExtra(kind: RigKind): IdleExtra[] {
+  switch (kind) {
+    // Shy: both arms held up toward the face, trembling.
+    case 'shy': return [
+      { part: 'armL', property: 'angle', amplitude: -55, periodMs: 260 },
+      { part: 'armR', property: 'angle', amplitude: -55, periodMs: 260 },
+    ];
+    // Smelly: right arm waves in front of the nose.
+    case 'smelly': return [{ part: 'armR', property: 'angle', amplitude: -50, periodMs: 450 }];
+    // Splasher: fidgeting left arm.
+    case 'splasher': return [{ part: 'armL', property: 'angle', amplitude: 14, periodMs: 300 }];
+    // Child looks up at the parent, parent looks down at the child (constant tilt + small nod).
+    case 'child': return [{ part: 'head', property: 'angle', amplitude: -14, periodMs: 1800 }];
+    case 'parent': return [{ part: 'head', property: 'angle', amplitude: 14, periodMs: 1800 }];
+    default: return [];
+  }
+}
+
 /** Cosmetic per-slot idle offset in ms, 0..2000. */
 export function idlePhase(slotIndex: number, rand: number): number {
   const v = (slotIndex * 370 + rand * 2000) % 2000;

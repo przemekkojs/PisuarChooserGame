@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BoardFx } from '../src/scene/BoardFx';
 import { MAX_PARTICLES, planEmitters } from '../src/scene/fxPlan';
 import { urinalRects } from '../src/scene/layout';
@@ -19,7 +19,7 @@ function setup() {
       container: vi.fn(() => ({ add: vi.fn(), setVisible: vi.fn() })),
       ellipse: vi.fn(() => {
         const o: any = { x: 0, y: 0, alpha: 1, scaleX: 1, scaleY: 1, visible: false };
-        for (const k of ['setPosition', 'setAlpha', 'setScale', 'setVisible', 'setFillStyle', 'setDepth']) {
+        for (const k of ['setPosition', 'setAlpha', 'setScale', 'setVisible', 'setFillStyle', 'setDepth', 'setSmoothness']) {
           o[k] = (...a: number[]) => {
             if (k === 'setPosition') { o.x = a[0]; o.y = a[1]; }
             if (k === 'setAlpha') o.alpha = a[0];
@@ -45,6 +45,7 @@ function setup() {
 }
 
 describe('BoardFx', () => {
+  afterEach(() => { settings.animationsDisabled = false; });
   const b = board([{ floor: 'wet' }, { floor: 'pee' }, { occ: 'smelly' }]);
   const rects = urinalRects(3, 1080, 1920);
 
@@ -54,7 +55,6 @@ describe('BoardFx', () => {
     new BoardFx(scene).setBoard(b, rects);
     expect(events).toHaveLength(0);
     expect(tweens).toHaveLength(0);
-    settings.animationsDisabled = false;
   });
 
   it('starts one event per drip/stink emitter', () => {
@@ -89,10 +89,34 @@ describe('BoardFx', () => {
     expect(tweens.length).toBeGreaterThan(0);
     for (const t of tweens) {
       if (typeof t.x === 'number') {
-        expect(t.x).toBeGreaterThanOrEqual(one[0]!.x - one[0]!.w);
-        expect(t.x).toBeLessThanOrEqual(one[0]!.x + 2 * one[0]!.w);
+        // single slot: dx is 0, so the tween ends at the spawn x (within the 30%..70% band of the slot)
+        expect(t.x).toBeGreaterThanOrEqual(one[0]!.x + one[0]!.w * 0.3);
+        expect(t.x).toBeLessThanOrEqual(one[0]!.x + one[0]!.w * 0.7);
       }
     }
+  });
+
+  it('caps flies at 2 per smelly slot and 8 in total', () => {
+    const { scene, objs } = setup();
+    const fx = new BoardFx(scene);
+    const rs = urinalRects(2, 1080, 1920);
+    fx.setBoard(board([{ occ: 'smelly' }, { occ: 'smelly' }]), rs);
+    const live = () => objs.filter((o) => o.visible && o.alpha === 0.85);
+    expect(live()).toHaveLength(4);
+    const many = urinalRects(10, 1080, 1920);
+    fx.setBoard(board(Array.from({ length: 10 }, () => ({ occ: 'smelly' }))), many);
+    expect(live()).toHaveLength(8);
+  });
+
+  it('onComplete releases a particle back to the pool', () => {
+    const { scene, events, tweens, objs } = setup();
+    const one = urinalRects(1, 1080, 1920);
+    new BoardFx(scene).setBoard(board([{ floor: 'pee' }]), one);
+    events[0].cfg.callback();
+    const p = objs.find((o) => o.visible && o.alpha === 0.6);
+    expect(p).toBeDefined();
+    tweens.find((t) => t.onComplete).onComplete();
+    expect(p.visible).toBe(false);
   });
 
   it('pool exhaustion skips spawns and release returns particles', () => {

@@ -26,12 +26,12 @@ export class RigLayer {
     this.makeRig = makeRig ?? ((kind) => new CharacterRig(scene, kind));
   }
 
-  sync(board: Board, rects: Rect[], canShow: (kind: RigKind) => boolean = () => true): void {
+  sync(board: Board, rects: Rect[], canShow: (slot: number) => boolean = () => true): void {
     this.clear();
     board.forEach((slot, i) => {
       const kind = slot.occupant ? rigKindOf(slot.occupant.kind) : null;
       const r = rects[i];
-      if (!kind || !r || !canShow(kind)) return;
+      if (!kind || !r || !canShow(i)) return;
       const rig = this.acquire(kind);
       rig.place({ x: r.x + r.w * 0.1, y: r.y, w: r.w * 0.8, h: r.h * 0.75 });
       rig.setVisible(true);
@@ -42,6 +42,12 @@ export class RigLayer {
 
   rigAt(index: number): LayerRig | null {
     return this.live.get(index) ?? null;
+  }
+
+  /** True while `rig` is acquired for a slot (not returned to the pool). */
+  isLive(rig: unknown): boolean {
+    for (const r of this.live.values()) if (r === rig) return true;
+    return false;
   }
 
   clear(): void {
