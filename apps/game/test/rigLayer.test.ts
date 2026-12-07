@@ -94,4 +94,27 @@ describe('RigLayer', () => {
     expect(made.every((r) => r.container.visible === false)).toBe(true);
     expect(made.every((r) => r.stop.mock.calls.length === 1)).toBe(true);
   });
+
+  it('setSlot acquires one slot without touching the others', () => {
+    const { layer, made } = setup();
+    layer.sync(board('plain', undefined, undefined), rects(3));
+    const first = layer.rigAt(0);
+    layer.setSlot(2, 'plain', rects(3)[2]!);
+    expect(layer.rigAt(2)).not.toBeNull();
+    expect(layer.rigAt(0)).toBe(first);
+    expect(made).toHaveLength(2);
+    expect(made[1]!.place).toHaveBeenCalledWith({ x: 205, y: 12, w: 90, h: 200 });
+    expect(made[1]!.startIdle).toHaveBeenCalledTimes(1);
+  });
+
+  it('setSlot(null) releases to the pool and the rig is reused', () => {
+    const { layer, makeRig } = setup();
+    layer.setSlot(2, 'plain', rects(3)[2]!);
+    const rig = layer.rigAt(2);
+    layer.setSlot(2, null, rects(3)[2]!);
+    expect(layer.rigAt(2)).toBeNull();
+    expect(layer.isLive(rig)).toBe(false);
+    layer.setSlot(1, 'plain', rects(3)[1]!);
+    expect(makeRig).toHaveBeenCalledTimes(1);
+  });
 });

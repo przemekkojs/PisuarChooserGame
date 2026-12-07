@@ -50,15 +50,32 @@ export class RigLayer {
     return false;
   }
 
-  clear(): void {
-    for (const rig of this.live.values()) {
-      rig.stop();
-      rig.setVisible(false);
-      const list = this.free.get(rig.kind);
-      if (list) list.push(rig);
-      else this.free.set(rig.kind, [rig]);
+  /** Acquires (or, with `kind` null, releases) the rig of exactly one slot; others are untouched. */
+  setSlot(index: number, kind: RigKind | null, rect: Rect): void {
+    const old = this.live.get(index);
+    if (old) {
+      this.release(old);
+      this.live.delete(index);
     }
+    if (!kind) return;
+    const rig = this.acquire(kind);
+    rig.place(standRect(rect));
+    rig.setVisible(true);
+    rig.startIdle(idlePhase(index, Math.random()));
+    this.live.set(index, rig);
+  }
+
+  clear(): void {
+    for (const rig of this.live.values()) this.release(rig);
     this.live = new Map();
+  }
+
+  private release(rig: LayerRig): void {
+    rig.stop();
+    rig.setVisible(false);
+    const list = this.free.get(rig.kind);
+    if (list) list.push(rig);
+    else this.free.set(rig.kind, [rig]);
   }
 
   private acquire(kind: RigKind): LayerRig {

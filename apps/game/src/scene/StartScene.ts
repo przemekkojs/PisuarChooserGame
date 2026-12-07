@@ -13,6 +13,7 @@ import { getSettings, getSettingsStore } from '../settings';
 import { SettingsOverlay } from './SettingsOverlay';
 import { difficultyLabel } from './pauseInfo';
 import { GEAR_RECT } from './settingsLayout';
+import { MenuBackdrop } from './menuBackdrop';
 
 export interface StartSceneData {
   session: Session;
@@ -51,6 +52,8 @@ export class StartScene extends Phaser.Scene {
     this.lockedUntil = this.time.now + START_LOCK_MS;
 
     this.add.rectangle(width / 2, height / 2, width, height, PALETTE.background);
+    const backdrop = new MenuBackdrop(this);
+    backdrop.start();
     makeText(this, width / 2, 200, 120, 'Pisuar Chooser');
     makeText(this, width / 2, 360, 56, t('common.points', { n: this.session.getBalance() })).setColor(PALETTE.textDim);
     makeText(this, width / 2, 500, 64, t('start.chooseDifficulty'));
@@ -79,6 +82,7 @@ export class StartScene extends Phaser.Scene {
     music.attach(this);
     const offSettings = getSettingsStore()?.subscribe((st) => music.setVolume(st.musicVolume));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      backdrop.stop();
       offBack();
       offSettings?.();
     });
