@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { Board, Command, DynamicKind, Game, GameEvent, GameState, Slot } from '@pisuar/core';
 import type { Session } from '../session';
 import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
-import { contains, floorStripH, hitIndex, urinalRects, type Rect } from './layout';
+import { contains, floorStripH, hitIndex, standRect, urinalRects, type Rect } from './layout';
 import { actualLoss, formatTime, levelLabel } from './format';
 import { skipInfo } from './perkInfo';
 import { playSound } from '../audio';
@@ -28,11 +28,12 @@ import { perfEnabled } from '../perfStats';
 import { PerfOverlay } from './PerfOverlay';
 import { SlotPool } from './markerPool';
 import { ReactionFx } from './ReactionFx';
+import { GoodBanner } from './GoodBanner';
 import { BoardFx } from './BoardFx';
 import { RigLayer, rigTexturesReady } from './RigLayer';
 import { rigKindOf } from './rigData';
 import { t } from '../i18n';
-import { cameraFlash, cameraShake, motionTween } from './motion';
+import { cameraShake, motionTween } from './motion';
 import { canSkipResult, type ResultKind } from './resultSkip';
 import { heroReaction, occupiedReaction } from './reactionView';
 import type { StartSceneData } from './StartScene';
@@ -104,6 +105,7 @@ export class GameScene extends Phaser.Scene {
   private inputLockedUntil = 0;
   private lastSkipEnabled: boolean | null = null;
   private reactionFx!: ReactionFx;
+  private goodBanner!: GoodBanner;
   /** The pending auto-advance after a pick; a tap may cancel it (see `canSkipResult`). */
   private resultTimer: Phaser.Time.TimerEvent | null = null;
   private resultKind: ResultKind | null = null;
@@ -147,6 +149,7 @@ export class GameScene extends Phaser.Scene {
     this.boardFx = new BoardFx(this);
     this.markerLayer = this.add.container(0, 0);
     this.reactionFx = new ReactionFx(this, undefined, (rig) => this.rigLayer.isLive(rig));
+    this.goodBanner = new GoodBanner(this);
     for (const kind of ['mop', 'arrive', 'leave'] as const) {
       const { glyph, tint } = shadowFor(kind);
       const texts = [0, 1].map(() =>
@@ -206,6 +209,7 @@ export class GameScene extends Phaser.Scene {
       this.perf?.destroy();
       this.perf = null;
       this.reactionFx.dispose();
+      this.goodBanner.hide();
     });
 
     this.syncFromState();
@@ -315,8 +319,7 @@ export class GameScene extends Phaser.Scene {
         case 'PickedBest':
           playSound(this, 'pick_good');
           this.clearMarkers();
-          cameraFlash(this, 200, 46, 204, 113);
-          this.say(t('game.good'), PALETTE.textGood);
+          this.showGoodBanner(ev.index);
           this.reactFx(heroReaction('best', null), ev.index);
           this.showResult(ev.best, 'best');
           break;
@@ -393,6 +396,7 @@ export class GameScene extends Phaser.Scene {
     const closed = s.phase === 'DOOR_CLOSED';
     this.tweens.killTweensOf([this.door, this.timerText]);
     this.reactionFx.clear();
+    this.goodBanner.hide();
     this.resultTimer?.remove(false);
     this.resultTimer = null;
     this.inputLockedUntil = 0;
@@ -582,6 +586,13 @@ export class GameScene extends Phaser.Scene {
   private reactFx(reaction: ReturnType<typeof heroReaction>, index: number): void {
     const r = this.rects[index];
     if (r) this.reactionFx.playHero(reaction, r);
+  }
+
+  private showGoodBanner(index: number): void {
+    const r = this.rects[index];
+    if (!r) return;
+    const head = standRect(r);
+    this.goodBanner.show({ x: head.x + head.w / 2, y: head.y });
   }
 
   private advanceResult(): void {
