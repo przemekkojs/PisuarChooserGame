@@ -1,7 +1,22 @@
+import { PART_NAMES, RIGS, RIG_KINDS, partTextureKey } from './scene/rigData';
+import type { PartName, RigKind } from './scene/rigData';
+
 /** Phaser-free: the ONLY source of asset paths (relative, Vite base './'). */
 export interface AssetManifest {
   images: Record<string, string>;
   sounds: Record<string, string>;
+}
+
+/** One entry per cut-out part texture (`${kind}_body|head|arm`); both arms share the `arm` texture. */
+function rigPartEntries<T>(value: (key: string, part: PartName, kind: RigKind) => T): Record<string, T> {
+  const out: Record<string, T> = {};
+  for (const kind of RIG_KINDS) {
+    for (const part of PART_NAMES) {
+      const key = partTextureKey(kind, part);
+      if (!(key in out)) out[key] = value(key, part, kind);
+    }
+  }
+  return out;
 }
 
 /** Image sizes (SVG viewBox, px) used when rasterising; see assets/ASSETS.md. */
@@ -11,12 +26,6 @@ export const IMAGE_SIZES: Record<string, { w: number; h: number }> = {
   urinal: { w: 160, h: 280 },
   floor_wet: { w: 200, h: 60 },
   floor_pee: { w: 200, h: 60 },
-  person: { w: 160, h: 420 },
-  person_smelly: { w: 160, h: 420 },
-  person_child: { w: 160, h: 420 },
-  person_parent: { w: 160, h: 420 },
-  person_shy: { w: 160, h: 420 },
-  person_splasher: { w: 160, h: 420 },
   urinal_oos: { w: 160, h: 280 },
   person_late: { w: 160, h: 420 },
   cleaner: { w: 160, h: 420 },
@@ -25,6 +34,7 @@ export const IMAGE_SIZES: Record<string, { w: number; h: number }> = {
   bg_floor: { w: 1920, h: 380 },
   hero: { w: 220, h: 420 },
   hero_wet: { w: 220, h: 420 },
+  ...rigPartEntries((_key, part, kind) => ({ w: RIGS[kind].parts[part].w, h: RIGS[kind].parts[part].h })),
 };
 
 export const ASSET_MANIFEST: AssetManifest = {
@@ -34,12 +44,6 @@ export const ASSET_MANIFEST: AssetManifest = {
     urinal: 'assets/urinal.svg',
     floor_wet: 'assets/floor_wet.svg',
     floor_pee: 'assets/floor_pee.svg',
-    person: 'assets/person.svg',
-    person_smelly: 'assets/person_smelly.svg',
-    person_child: 'assets/person_child.svg',
-    person_parent: 'assets/person_parent.svg',
-    person_shy: 'assets/person_shy.svg',
-    person_splasher: 'assets/person_splasher.svg',
     urinal_oos: 'assets/urinal_oos.svg',
     person_late: 'assets/person_late.svg',
     cleaner: 'assets/cleaner.svg',
@@ -48,6 +52,7 @@ export const ASSET_MANIFEST: AssetManifest = {
     bg_floor: 'assets/bg_floor.svg',
     hero: 'assets/hero.svg',
     hero_wet: 'assets/hero_wet.svg',
+    ...rigPartEntries((key) => `assets/${key}.svg`),
   },
   sounds: {
     door_open: 'audio/door_open.wav',

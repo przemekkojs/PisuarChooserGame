@@ -1,5 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="60" viewBox="0 0 200 60">
-
-<path d="M6 54 L22 8 L178 8 L194 54 Z" fill="#e3c21b" stroke="#0b0d12" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M26 14 L174 14" stroke="#fff07a" stroke-width="8" stroke-linecap="round"/>
+<!-- Floor strip with a yellow puddle. -->
+<path d="M6 54 L20 8 L180 8 L194 54 Z" fill="#9fb3c8"/>
+<path d="M20 8 L180 8 L182 16 L18 16 Z" fill="#c3d2e0"/>
+<path d="M100 8 L100 54" fill="none" stroke="#7f93a8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M6 54 L20 8 L180 8 L194 54 Z" fill="none" stroke="#0b0d12" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M22 38 Q14 24 38 20 Q62 12 100 16 Q146 10 168 22 Q190 30 180 42 Q168 54 120 50 Q84 56 50 50 Q24 50 22 38 Z" fill="#e3c21b"/>
+<path d="M120 46 Q160 48 176 38 Q178 46 168 50 Q140 54 120 50 Z" fill="#b8970f"/>
+<path d="M40 28 Q60 22 82 24" fill="none" stroke="#fff07a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M118 22 L140 21" fill="none" stroke="#fff07a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M22 38 Q14 24 38 20 Q62 12 100 16 Q146 10 168 22 Q190 30 180 42 Q168 54 120 50 Q84 56 50 50 Q24 50 22 38 Z" fill="none" stroke="#0b0d12" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="186" cy="20" rx="5" ry="3.5" fill="#e3c21b" stroke="#0b0d12" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="14" cy="50" rx="4" ry="3" fill="#e3c21b" stroke="#0b0d12" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
 </svg>

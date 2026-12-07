@@ -1,11 +1,12 @@
 # Assety Pisuar Chooser
 
-Wszystkie obecne pliki to **placeholdery** (proste SVG pisane skryptem `apps/game/scripts/generate-assets.mjs` oraz ciche pliki WAV). Docelowa grafika i dźwięki mają je podmienić. Jedynym źródłem ścieżek jest `apps/game/src/assets.ts` (`ASSET_MANIFEST`); rozmiary rasteryzacji SVG są w `IMAGE_SIZES` w tym samym pliku. Pliki leżą w `apps/game/public/`.
+Grafika to **ręcznie utrzymywane pliki SVG** (art pass 1: postacie jako wycinanki z osobnych części, nowa plansza). `door`, `hand` i `shadow` to nadal placeholdery; dźwięki to ciche pliki WAV generowane skryptem `apps/game/scripts/generate-assets.mjs` (skrypt nie generuje już obrazów). Jedynym źródłem ścieżek jest `apps/game/src/assets.ts` (`ASSET_MANIFEST`); rozmiary rasteryzacji SVG są w `IMAGE_SIZES` w tym samym pliku. Pliki leżą w `apps/game/public/`.
 
 ## Styl (obowiązuje wszystkie obrazy)
-- Kreskówka, spójna kolorowa paleta, **płaskie wypełnienia + gruby ciemny kontur** (placeholdery: `#0b0d12`, grubość 6 px w skali pliku, zaokrąglone końce i łączenia).
-- Pozorna głębia: jaśniejsza górna krawędź (światło) i miękki cień pod obiektem (elipsa, ok. 28% czerni).
-- Paleta placeholderów: drewno drzwi `#8a5a2b`/`#b97d42`, skóra `#f1c27d`, porcelana `#eef2f5`/`#b9c5d0`, podłoga czysta `#9fb3c8`, mokra `#3d8fd6`, żółta kałuża `#e3c21b`, osoba `#6b4fa0`, śmierdziel `#4f8a2b`, bohater `#d35400` ze spodniami `#2c3e50`, ściana `#2c3550`.
+- Kreskówka pomiędzy South Parkiem a Family Guyem: prosto (nie męczy oczu), ekspresyjnie, z odrobiną realizmu. Szczegóły w sekcji „Układ rigów i arkusz stylu”.
+- **Płaskie wypełnienia + gruby ciemny kontur** `#0b0d12`, 6 px w skali pliku (detale 3–5 px), zaokrąglone końce i łączenia. Na każdą powierzchnię jeden jaśniejszy odcień (światło z lewej góry) i jeden ciemniejszy (cień po prawej/dole).
+- Miękki cień pod obiektem (elipsa, ok. 28% czerni).
+- Paleta: skóra `#f1c27d`/`#ffe0a8`/`#d39a5c`, porcelana `#eef2f5`/`#b9c5d0`, podłoga `#9fb3c8`, mokra `#3d8fd6`, żółta kałuża `#e3c21b`, ściana `#2c3550`; kolory postaci w tabeli rodzajów poniżej.
 - Tło przezroczyste we wszystkich sprite'ach (poza `bg_wall` i `bg_floor`, które wypełniają całe pole).
 
 ## Obrazy
@@ -14,25 +15,78 @@ Wszystkie obecne pliki to **placeholdery** (proste SVG pisane skryptem `apps/gam
 |---|---|---|---|---|
 | `door` | `assets/door.svg` | 700×1100, SVG | Zamknięte drewnowe drzwi z dwoma płycinami i klamką | Ekran „drzwi zamknięte” nad planszą; skalowane do 560×880 (`DOOR_RECT` w `GameScene`) i „otwierane” skalowaniem w osi X (zawias po lewej, więc lewa krawędź musi być na krawędzi pliku). Placeholder. |
 | `hand` | `assets/hand.svg` | 220×220, SVG | Dłoń z palcami do góry (podpowiedź „tapnij”) | Wyświetlana ok. 200×200 na drzwiach, po prawej stronie, na środku wysokości. Przezroczyste tło. Placeholder. |
-| `urinal` | `assets/urinal.svg` | 160×280, SVG | Pisuar z przodu (miska z połyskiem) | Jeden na slot; skalowany proporcjonalnie do dolnych 65% pola slotu, wyrównany do dołu. Zostaw ok. 10 px marginesu na cień. Placeholder. |
-| `floor_wet` | `assets/floor_wet.svg` | 200×60, SVG | Pas mokrej podłogi (niebieski) pod pisuarem | Rozciągany do paska pod pisuarem; wskazuje mokrą podłogę (gorsza jakość pisuaru). Placeholder. |
-| `floor_pee` | `assets/floor_pee.svg` | 200×60, SVG | Pas podłogi z żółtą kałużą | Jak wyżej; żółty = wyraźnie brudna podłoga. Czysta podłoga nie ma osobnego assetu (rysowana prostokątem). Placeholder. |
-| `person` | `assets/person.svg` | 160×420, SVG | Stojący człowiek (fioletowa koszulka) zasłaniający pisuar | Slot zajęty; skalowany proporcjonalnie do 80% szerokości i 75% wysokości slotu, wyrównany do dołu. Czytelny także przy szerokości ~35 px (18 pisuarów) — unikaj drobnych detali. Placeholder. |
-| `person_smelly` | `assets/person_smelly.svg` | 160×420, SVG | Człowiek zielony ze smugami zapachu | Zajęty slot „śmierdziela” (dodatkowo obniża atrakcyjność sąsiednich pisuarów). Musi się wyraźnie różnić od `person` samą sylwetką i kolorem. Placeholder. |
-| `person_child` | `assets/person_child.svg` | 160×420, SVG | Dziecko: niska, różowa postać z czapką (ok. 55% wysokości dorosłego) | Slot zajęty przez dziecko (para rodzic–dziecko). Musi być wyraźnie mniejsze od `person_parent` i w innym kolorze niż `person`/`person_smelly`. Placeholder. |
-| `person_parent` | `assets/person_parent.svg` | 160×420, SVG | Rodzic: turkusowa postać z krawatem | Slot zajęty przez rodzica (stoi obok dziecka). Kolor inny niż `person`/`person_smelly`. Placeholder. |
-| `person_shy` | `assets/person_shy.svg` | 160×420, SVG | Nieśmiały: niebieskoszara postać zasłaniająca twarz dłońmi | Slot zajęty przez nieśmiałego (jego obecność zniechęca do sąsiednich pisuarów). Placeholder. |
-| `person_splasher` | `assets/person_splasher.svg` | 160×420, SVG | Chlapacz: błękitna postać z kroplami wody wokół | Slot zajęty przez chlapacza (moczy sąsiednią podłogę). Placeholder. |
-| `urinal_oos` | `assets/urinal_oos.svg` | 160×280, SVG | Pisuar z czerwonym krzyżem na żółtej tabliczce „nieczynny” | Slot nieczynny: rysowany zamiast `urinal`, bez osoby. Skalowany jak `urinal`. Placeholder. |
-| `person_late` | `assets/person_late.svg` | 160×420, SVG | Spóźnialski: pomarańczowa postać z kreskami pędu | Mignięcie na slocie po zastosowaniu zapowiedzi „przyjście”; kształt jak `person`. Placeholder. |
-| `cleaner` | `assets/cleaner.svg` | 160×420, SVG | Sprzątacz: zielony kombinezon, mop i wiaderko | Mignięcie na slocie po zastosowaniu zapowiedzi „mop” (podłoga staje się czysta). Placeholder. |
+| `urinal` | `assets/urinal.svg` | 160×280, SVG | Wiszący pisuar z przodu: rura spłukująca, miska, odpływ z kostką | Jeden na slot; skalowany proporcjonalnie do dolnych 65% pola slotu, wyrównany do dołu. Zostaw ok. 10 px marginesu na cień. |
+| `floor_wet` | `assets/floor_wet.svg` | 200×60, SVG | Pas podłogi (trapez) z niebieską kałużą wody | Rozciągany do paska pod pisuarem; wskazuje mokrą podłogę (gorsza jakość pisuaru). |
+| `floor_pee` | `assets/floor_pee.svg` | 200×60, SVG | Pas podłogi z żółtą kałużą | Jak wyżej; żółty = wyraźnie brudna podłoga. Czysta podłoga nie ma osobnego assetu (rysowana prostokątem). |
+| `urinal_oos` | `assets/urinal_oos.svg` | 160×280, SVG | Poszarzały pisuar z przyklejoną żółtą tabliczką z czerwonym krzyżem | Slot nieczynny: rysowany zamiast `urinal`, bez osoby. Skalowany jak `urinal`. |
+| `person_late` | `assets/person_late.svg` | 160×420, SVG | Spóźnialski: pomarańczowa koszulka, w biegu (krok, ręka w ruchu), pot i kreski pędu | Mignięcie na slocie po zastosowaniu zapowiedzi „przyjście”; jeden obraz (bez rigu), ten sam kadr co postacie. |
+| `cleaner` | `assets/cleaner.svg` | 160×420, SVG | Sprzątacz: zielony kombinezon i czapka, mop w prawej ręce, wiaderko z wodą | Mignięcie na slocie po zastosowaniu zapowiedzi „mop” (podłoga staje się czysta); jeden obraz (bez rigu). |
 | `shadow` | `assets/shadow.svg` | 160×280, SVG | Półprzezroczysty ciemny cień kształtu pisuara | Pulsujący znacznik zapowiedzi na slocie; na nim rysowany jest glif rodzaju zdarzenia (`shadowFor`). Placeholder. |
-| `bg_wall` | `assets/bg_wall.svg` | 1920×1080, SVG | Ściana toalety z kafelkami | Tło całego ekranu gry (rozciągane do 1920×1080). Niski kontrast, aby nie przeszkadzać planszy; bez przezroczystości. Placeholder. |
-| `bg_floor` | `assets/bg_floor.svg` | 1920×380, SVG | Podłoga z perspektywą (linie fug) | Dolne 380 px ekranu, pod rzędem pisuarów. Górna krawędź to listwa przypodłogowa. Placeholder. |
-| `hero` | `assets/hero.svg` | 220×420, SVG | Bohater w suchych spodniach | Ekran podsumowania („Zsikałeś się!”), skala 0,8, wyrównany do dołu (spód na y=500, `SummaryOverlay`). Ten sam kadr i pozycja co `hero_wet`. Placeholder. |
-| `hero_wet` | `assets/hero_wet.svg` | 220×420, SVG | Ten sam bohater z mokrymi (niebieskimi) spodniami | Płynnie pojawia się na `hero` (600 ms) w animacji zsikania. Musi dokładnie pokrywać się z `hero`. Placeholder. |
+| `bg_wall` | `assets/bg_wall.svg` | 1920×1080, SVG | Ściana toalety: ciemne niebieskoszare kafle, pas turkusowych kafli, winieta | Tło całego ekranu gry (rozciągane do 1920×1080). Niski kontrast, aby nie przeszkadzać planszy; bez przezroczystości. |
+| `bg_floor` | `assets/bg_floor.svg` | 1920×380, SVG | Podłoga w perspektywie (szachownica kafli), listwa przypodłogowa u góry | Dolne 380 px ekranu, pod rzędem pisuarów. |
+| `hero` | `assets/hero.svg` | 220×420, SVG | Bohater w suchych spodniach: złożony rig `hero_*` w pozie spoczynkowej | Ekran podsumowania („Zsikałeś się!”), skala 0,8, wyrównany do dołu (spód na y=500, `SummaryOverlay`). Ten sam kadr i pozycja co `hero_wet` i co złożony rig. |
+| `hero_wet` | `assets/hero_wet.svg` | 220×420, SVG | Ten sam bohater z mokrymi (niebieskimi) spodniami, kroplami i zawstydzoną miną | Płynnie pojawia się na `hero` (600 ms) w animacji zsikania. Dokładnie pokrywa się z `hero`. |
+| `hero_body` | `assets/hero_body.svg` | 120×300, SVG | Tułów, nogi i buty (z cieniem pod stopami): bohater | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `hero_head` | `assets/hero_head.svg` | 110×110, SVG | Głowa z twarzą (oczy-kropki, brwi, usta) i fryzurą/czapką: bohater | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `hero_arm` | `assets/hero_arm.svg` | 40×150, SVG | Ręka zwisająca z barku, dłoń na dole; prawa ręka = ten sam obraz odbity: bohater | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `plain_body` | `assets/plain_body.svg` | 120×300, SVG | Tułów, nogi i buty (z cieniem pod stopami): zwykły (`plain`) | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `plain_head` | `assets/plain_head.svg` | 110×110, SVG | Głowa z twarzą (oczy-kropki, brwi, usta) i fryzurą/czapką: zwykły (`plain`) | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `plain_arm` | `assets/plain_arm.svg` | 40×150, SVG | Ręka zwisająca z barku, dłoń na dole; prawa ręka = ten sam obraz odbity: zwykły (`plain`) | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `smelly_body` | `assets/smelly_body.svg` | 120×300, SVG | Tułów, nogi i buty (z cieniem pod stopami): śmierdziel | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `smelly_head` | `assets/smelly_head.svg` | 110×110, SVG | Głowa z twarzą (oczy-kropki, brwi, usta) i fryzurą/czapką: śmierdziel | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `smelly_arm` | `assets/smelly_arm.svg` | 40×150, SVG | Ręka zwisająca z barku, dłoń na dole; prawa ręka = ten sam obraz odbity: śmierdziel | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `child_body` | `assets/child_body.svg` | 66×165, SVG | Tułów, nogi i buty (z cieniem pod stopami): dziecko | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `child_head` | `assets/child_head.svg` | 60,5×60,5, SVG | Głowa z twarzą (oczy-kropki, brwi, usta) i fryzurą/czapką: dziecko | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `child_arm` | `assets/child_arm.svg` | 22×82,5, SVG | Ręka zwisająca z barku, dłoń na dole; prawa ręka = ten sam obraz odbity: dziecko | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `parent_body` | `assets/parent_body.svg` | 120×300, SVG | Tułów, nogi i buty (z cieniem pod stopami): rodzic | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `parent_head` | `assets/parent_head.svg` | 110×110, SVG | Głowa z twarzą (oczy-kropki, brwi, usta) i fryzurą/czapką: rodzic | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `parent_arm` | `assets/parent_arm.svg` | 40×150, SVG | Ręka zwisająca z barku, dłoń na dole; prawa ręka = ten sam obraz odbity: rodzic | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `shy_body` | `assets/shy_body.svg` | 120×300, SVG | Tułów, nogi i buty (z cieniem pod stopami): nieśmiały | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `shy_head` | `assets/shy_head.svg` | 110×110, SVG | Głowa z twarzą (oczy-kropki, brwi, usta) i fryzurą/czapką: nieśmiały | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `shy_arm` | `assets/shy_arm.svg` | 40×150, SVG | Ręka zwisająca z barku, dłoń na dole; prawa ręka = ten sam obraz odbity: nieśmiały | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `splasher_body` | `assets/splasher_body.svg` | 120×300, SVG | Tułów, nogi i buty (z cieniem pod stopami): chlapacz | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `splasher_head` | `assets/splasher_head.svg` | 110×110, SVG | Głowa z twarzą (oczy-kropki, brwi, usta) i fryzurą/czapką: chlapacz | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `splasher_arm` | `assets/splasher_arm.svg` | 40×150, SVG | Ręka zwisająca z barku, dłoń na dole; prawa ręka = ten sam obraz odbity: chlapacz | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
 
 Uwaga: slot typu `gap` (pułapka — wygląda na wolny pisuar) nie ma osobnego pliku; jest rysowany w `scene/placeholders.ts` jako zwykły `urinal` z czerwonym symbolem „zakaz”.
+
+## Układ rigów i arkusz stylu (Rig layout and style sheet)
+
+Postacie na planszy to wycinanki (`CharacterRig`): cztery obrazy w jednym kontenerze, rysowane w kolejności **tułów, głowa, lewa ręka, prawa ręka**. Jedynym źródłem rozmiarów i punktów obrotu jest `RIGS` w `apps/game/src/scene/rigData.ts`; `IMAGE_SIZES` części jest liczone z `RIGS`, a test pilnuje, że `viewBox` pliku SVG jest identyczny.
+
+### Ramka postaci i części (dorosły, ramka 160×420)
+
+| Część | Tekstura (w×h) | Punkt obrotu w ramce (x, y) | origin (0..1) | Co musi być w pliku |
+|---|---|---|---|---|
+| `body` | 120×300 | (80, 420) | (0,5; 1) | Stopy przy dolnej krawędzi; ramiona/barki ok. y=30–50 tekstury (zasłonięte górą rękawów); szyja i kołnierz na górze, pod podbródkiem głowy. |
+| `head` | 110×110 | (80, 150) | (0,5; 0,9) | Twarz z uszami; podbródek ok. y=102 tekstury, szyja (punkt obrotu) w (55, 99). Głowa zachodzi na górę tułowia o ok. 40 px, więc szyi nie widać. |
+| `armL` | 40×150 | (28, 160) | (0,5; 0,08) | Ręka zwisa prosto w dół: bark (zaokrąglony rękaw) wokół punktu obrotu (20, 12) tekstury, dłoń (rękawica z kciukiem skierowanym do środka ciała, tj. w prawo) na dole. |
+| `armR` | (ta sama tekstura `*_arm`) | (132, 160) | (0,5; 0,08) | Ten sam obraz z `flipX`. |
+
+- **Bohater** (`hero_*`): te same rozmiary części, ramka 220×420, wszystkie x przesunięte o +30 (środek w x=110). `hero.svg`/`hero_wet.svg` to dokładnie ten złożony rig w pozie spoczynkowej.
+- **Dziecko** (`child_*`): układ dorosłego przeskalowany 0,55 względem dołu środka ramki (tekstury 66×165, 60,5×60,5, 22×82,5). Pliki rysowane w skali dorosłego wewnątrz `<g transform="scale(0.55)">` z grubszym konturem (ok. 10 px), żeby na ekranie kontur był tak samo gruby jak u dorosłych.
+- Ręce w pozach obracają się wokół barku (także nad głowę), więc rękaw na górze musi być zaokrąglony i nie może mieć ostrych krawędzi przy punkcie obrotu.
+
+### Zasady rysowania
+- Kontur `#0b0d12`, 6 px (cechy twarzy 3,5–5 px), `stroke-linejoin`/`stroke-linecap` = `round`. Najpierw wypełnienie, potem cienie i światła, na końcu kontur, aby cieniowanie nie wychodziło poza obrys.
+- Na powierzchnię: kolor bazowy, jeden jaśniejszy (światło z lewej góry) i jeden ciemniejszy (cień z prawej i na dole). Ubranie: 1–2 kształty fałd lub linie zagięć.
+- Twarz: oczy-kropki (z małym białym blaskiem), brwi, nos jedną kreską, usta jako główny nośnik emocji. Bez drobnych detali, które znikną przy ~35 px szerokości slotu (18 pisuarów): liczy się sylwetka i kolor.
+- Zapachu, much i kropel w ruchu nie rysujemy w plikach postaci: robią to cząsteczki (`BoardFx`).
+- Poprawny XML (bez powtórzonych atrybutów w jednym tagu); identyfikatory `clipPath` unikalne w pliku.
+
+### Rodzaje postaci
+
+| Rodzaj | Kolor przewodni | Cechy |
+|---|---|---|
+| `hero` | pomarańczowa koszulka `#d35400`, ciemne spodnie `#2c3e50` | Brązowy kosmyk, zdecydowane brwi, lekki uśmiech. Wersja mokra: niebieskie spodnie `#3d8fd6`, krople, zawstydzona mina. |
+| `plain` | fioletowa koszulka `#6b4fa0` | Neutralna twarz, krótkie brązowe włosy. |
+| `smelly` | zielona koszulka `#4f8a2b` | Niechlujny: potargane tłuste włosy, zarost, przymknięte oczy, plamy i postrzępione brzegi koszulki, łata na brązowych spodniach. Bez smug zapachu (robią to cząsteczki). |
+| `child` | różowa koszulka `#e84393` z gwiazdą | Mały (0,55), różowa czapka z daszkiem, rumieńce, dżinsy, białe trampki. |
+| `parent` | turkusowa koszula `#1f8a8a` | Żółty krawat, białe mankiety i kołnierzyk, wąsy, siwe skronie, pasek z klamrą. |
+| `shy` | niebieskoszara bluza z kapturem `#5d6d9a` | Grzywka do brwi, oczy w dół, rumieńce, małe usta; twarz spokojna (gest zasłaniania twarzy robi rig). |
+| `splasher` | błękitna koszulka `#16a0d0` | Jasne potargane włosy, szeroki uśmiech, mokre (ciemniejsze) mankiety rękawów i nogawek beżowych spodni, krople. |
+| `cleaner` (jeden obraz) | zielony kombinezon `#2e9b6a` | Zielona czapka, szara koszula, mop, wiaderko z wodą. |
+| `person_late` (jeden obraz) | pomarańczowa koszulka `#d98a2b` | W biegu: krok, ręka w ruchu, kropla potu, kreski pędu. |
 
 ## Dźwięki
 
@@ -52,8 +106,8 @@ Wszystkie obecne pliki: WAV 16-bit PCM mono 22050 Hz, 0,2 s **ciszy** (placehold
 Dźwięki odtwarza `playSound` (`apps/game/src/audio.ts`); błędy są ignorowane, a flaga `muted` domyślnie wynosi `false` (brak UI ustawień).
 
 ## Jak podmienić asset
-1. Zachowaj **klucz** i **nazwę pliku** (np. `apps/game/public/assets/urinal.svg`), proporcje i rozmiar bazowy z tabeli — kod dopasowuje obraz do pola, ale proporcje sprite'ów (`urinal`, `person*`, `hero*`) są zachowywane.
+1. Zachowaj **klucz** i **nazwę pliku** (np. `apps/game/public/assets/urinal.svg`), proporcje i rozmiar bazowy z tabeli — kod dopasowuje obraz do pola, ale proporcje sprite'ów (`urinal`, `person_late`, `cleaner`, `hero*`) są zachowywane. Części rigów muszą mieć `viewBox` równy rozmiarom z `RIGS`.
 2. Plik PNG jest dozwolony: zmień wtedy ścieżkę (i rozszerzenie) w `ASSET_MANIFEST` w `apps/game/src/assets.ts` oraz — jeśli to konieczne — ładowanie w `PreloadScene` (`load.svg` → `load.image`). Dla PNG dostarcz plik w 2× rozmiaru bazowego.
 3. Dźwięki: WAV, OGG lub MP3 (zmień ścieżkę w manifeście przy innym rozszerzeniu).
-4. Skrypt `generate-assets.mjs` nadpisuje placeholdery — po wprowadzeniu własnych plików nie uruchamiaj go ponownie (lub usuń z niego podmienione assety).
+4. Skrypt `generate-assets.mjs` generuje już tylko ciche WAV-y — po wprowadzeniu własnych dźwięków nie uruchamiaj go ponownie (lub usuń z niego podmienione pliki). Obrazy edytuje się bezpośrednio w plikach SVG.
 5. Uruchom `npm test` — test sprawdza, że pliki z manifestu istnieją, SVG jest poprawny, WAV ma nagłówek, a każdy klucz jest opisany w tym dokumencie.
