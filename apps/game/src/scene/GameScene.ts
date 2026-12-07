@@ -358,7 +358,7 @@ export class GameScene extends Phaser.Scene {
           playSound(this, 'timeout');
           this.message.setAlpha(0);
           this.clearMarkers();
-          this.summary.show(s);
+          this.showOverlay(this.summary, s);
           break;
         case 'Telegraphed':
           this.addMarker(ev.id, ev.kind, ev.index);
@@ -373,7 +373,7 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'Paused':
           this.setBoardVisible(false);
-          this.pause.show(s);
+          this.showOverlay(this.pause, s);
           break;
         case 'Resumed':
           this.pause.hide();
@@ -383,7 +383,7 @@ export class GameScene extends Phaser.Scene {
           this.pause.hide();
           this.message.setAlpha(0);
           this.clearMarkers();
-          this.summary.show(s);
+          this.showOverlay(this.summary, s);
           break;
         case 'PerkBought':
           playSound(this, 'perk');
@@ -416,9 +416,9 @@ export class GameScene extends Phaser.Scene {
     this.clearMarkers();
     for (const ev of s.pending) if (ev.telegraphed) this.addMarker(ev.id, ev.kind, ev.index);
     this.door.setScale(1, 1).setVisible(closed);
-    if (s.phase === 'SUMMARY') this.summary.show(s);
+    if (s.phase === 'SUMMARY') this.showOverlay(this.summary, s);
     else this.summary.hide();
-    if (s.paused) this.pause.show(s);
+    if (s.paused) this.showOverlay(this.pause, s);
     else this.pause.hide();
     this.timerText.setColor(PALETTE.text).setScale(1);
     this.refreshHud(s);
@@ -482,6 +482,16 @@ export class GameScene extends Phaser.Scene {
     }
     // Occupants are live rigs (RigLayer), not part of the bake.
     return true;
+  }
+
+  /**
+   * Opens the pause or summary screen. The hero and his reaction (wave, brawl, banner) sit above
+   * the overlays, so they are cleared first: a time loss that ends the run must not leave them on top.
+   */
+  private showOverlay(overlay: { show(s: Readonly<GameState>): void }, s: Readonly<GameState>): void {
+    this.reactionFx.clear();
+    this.goodBanner.hide();
+    overlay.show(s);
   }
 
   private refreshHud(s: Readonly<GameState>): void {
