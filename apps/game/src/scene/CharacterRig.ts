@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import type { Rect } from './layout';
+import { getSettings } from '../settings';
 import { motionTween } from './motion';
 import { PART_NAMES, RIGS, idleSpec, partTextureKey, poseFor } from './rigData';
 import type { PartName, Pose, RigKind } from './rigData';
@@ -65,6 +66,14 @@ export class CharacterRig {
     const target = poseFor(this.kind, pose);
     const loop = LOOP_POSES.has(pose);
     if (loop) this.resetLayout();
+    if (loop && getSettings().animationsDisabled) {
+      // motionTween skips looping tweens when animations are off: show the static end pose instead.
+      for (const name of PART_NAMES) {
+        this.parts[name].angle = this.angleFor(name, target[name].angle);
+        this.parts[name].y = RIGS[this.kind].parts[name].y + target[name].dy;
+      }
+      return;
+    }
     for (const name of PART_NAMES) {
       this.add({
         targets: this.parts[name],

@@ -117,11 +117,19 @@ describe('CharacterRig', () => {
     expect(fresh.some((t) => t.config.yoyo === true && t.config.repeat === -1 && t.config.duration === 180)).toBe(true);
   });
 
-  it('setPose happy with animations disabled leaves loop poses at the idle layout', async () => {
+  it('with animations disabled loop poses show a static end pose; stop returns to neutral', async () => {
     await setAnimationsDisabled(true);
     const { scene, images } = fakeScene();
     const rig = new CharacterRig(scene, 'plain');
     rig.setPose('happy');
+    expect(images[2]!.angle).toBe(150);
+    expect(images[3]!.angle).toBe(-150);
+    rig.setPose('brawl');
+    expect(images[2]!.angle).toBe(110);
+    expect(images[3]!.angle).toBe(-110);
+    rig.stop();
+    expect(images.every((i) => i.angle === 0)).toBe(true);
+    rig.startIdle(0);
     expect(images.every((i) => i.angle === 0)).toBe(true);
   });
 
