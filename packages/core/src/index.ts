@@ -17,3 +17,5 @@ export { createGame } from './game';
 export type { Phase, Command, GameEvent, GameState, Game, GameOptions } from './game';
 export { planEvents, applyEvent, TELEGRAPH_MS } from './events';
 export type { ScheduledEvent } from './events';
+export { pickReason } from './reason';
+export type { PickReason } from './reason';
