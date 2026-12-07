@@ -29,6 +29,7 @@ import { perfEnabled } from '../perfStats';
 import { PerfOverlay } from './PerfOverlay';
 import { SlotPool } from './markerPool';
 import { ReactionFx } from './ReactionFx';
+import { cameraFlash, cameraShake, motionTween } from './motion';
 import { canSkipResult, type ResultKind } from './resultSkip';
 import { heroReaction, occupiedReaction } from './reactionView';
 import type { StartSceneData } from './StartScene';
@@ -304,7 +305,7 @@ export class GameScene extends Phaser.Scene {
         case 'PickedBest':
           playSound(this, 'pick_good');
           this.clearMarkers();
-          this.cameras.main.flash(200, 46, 204, 113);
+          cameraFlash(this, 200, 46, 204, 113);
           this.say('Dobrze!', PALETTE.textGood);
           this.reactFx(heroReaction('best', null), ev.index);
           this.showResult(ev.best, 'best');
@@ -321,7 +322,7 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'PickedOccupied':
           playSound(this, 'pick_occupied');
-          this.cameras.main.shake(200, 0.012);
+          cameraShake(this, 200, 0.012);
           this.floatText(this.rects[ev.index], `−${formatTime(ev.penaltyMs)} s`);
           if (this.rects[ev.index]) {
             this.reactionFx.playOccupied(
@@ -478,7 +479,7 @@ export class GameScene extends Phaser.Scene {
   private openDoorAnim(): void {
     this.inputLockedUntil = this.time.now + DOOR_OPEN_MS;
     this.setBoardVisible(true);
-    this.tweens.add({
+    motionTween(this, {
       targets: this.door,
       scaleX: 0,
       duration: DOOR_OPEN_MS,
@@ -512,7 +513,7 @@ export class GameScene extends Phaser.Scene {
       this.markerGlyphs.set(id, { kind, text });
     }
     this.markers.set(id, m);
-    this.tweens.add({ targets: text ? [m, text] : [m], alpha: 0.45, duration: 350, yoyo: true, repeat: -1 });
+    motionTween(this, { targets: text ? [m, text] : [m], alpha: 0.45, duration: 350, yoyo: true, repeat: -1 });
   }
 
   private removeMarker(id: number): void {
@@ -548,7 +549,7 @@ export class GameScene extends Phaser.Scene {
         ? containImage(this, key, { x: r.x + r.w * 0.1, y: r.y, w: r.w * 0.8, h: r.h * 0.75 })
         : this.add.rectangle(r.x + r.w / 2, r.y + r.h / 2, r.w, r.h, 0xffffff, 0.7);
     this.flashFx.add(fx);
-    this.tweens.add({
+    motionTween(this, {
       targets: fx,
       alpha: 0,
       duration: 450,
@@ -585,25 +586,26 @@ export class GameScene extends Phaser.Scene {
   private say(msg: string, color: string): void {
     this.tweens.killTweensOf(this.message);
     this.message.setText(msg).setColor(color).setAlpha(1);
-    this.tweens.add({ targets: this.message, alpha: 0, delay: 700, duration: 400 });
+    motionTween(this, { targets: this.message, alpha: 0, delay: 700, duration: 400, keepUntilEnd: true });
   }
 
   private floatText(r: Rect | undefined, msg: string): void {
     const x = r ? r.x + r.w / 2 : this.scale.width / 2;
     const y = r ? r.y - 40 : this.scale.height / 2;
     const t = makeText(this, x, y, 64, msg).setColor(PALETTE.textBad);
-    this.tweens.add({
+    motionTween(this, {
       targets: t,
       y: y - 140,
       alpha: 0,
       duration: 900,
+      keepUntilEnd: true,
       onComplete: () => t.destroy(),
     });
   }
 
   private flashTimer(): void {
     this.timerText.setColor(PALETTE.textBad);
-    this.tweens.add({ targets: this.timerText, scale: 1.25, duration: 120, yoyo: true });
+    motionTween(this, { targets: this.timerText, scale: 1.25, duration: 120, yoyo: true });
     this.time.delayedCall(400, () => this.timerText.setColor(PALETTE.text));
   }
 

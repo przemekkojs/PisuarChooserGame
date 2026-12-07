@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { SlotPool } from './markerPool';
+import { motionTween, type MotionConfig } from './motion';
 import type { HeroReaction, OccupiedReaction } from './reactionView';
 import { containImage, hasTexture, makeText, PALETTE } from './placeholders';
 import type { Rect } from './layout';
@@ -123,7 +124,7 @@ export class ReactionFx {
     this.tween({ targets: text, y: y - 24, duration: 300, yoyo: true, repeat: 2 });
   }
 
-  private tween(config: Phaser.Types.Tweens.TweenBuilderConfig): void {
-    this.scene.tweens.add(config);
+  private tween(config: MotionConfig): void {
+    motionTween(this.scene, config);
   }
 }

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { motionTween } from './motion';
 import type { GameState } from '@pisuar/core';
 import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
 import { contains, type Rect } from './layout';
@@ -106,12 +107,12 @@ export class SummaryOverlay {
       this.stain.setAlpha(0);
     } else if (this.spreadsInY) {
       this.stain.setScale(1, 0).setAlpha(0.9);
-      this.scene.tweens.add({ targets: this.stain, scaleY: 1, duration: SUMMARY_LOCK_MS, ease: 'Sine.easeOut' });
+      motionTween(this.scene, { targets: this.stain, scaleY: 1, duration: SUMMARY_LOCK_MS, ease: 'Sine.easeOut' });
     } else {
       this.stain.setAlpha(0);
-      this.scene.tweens.add({ targets: this.stain, alpha: 1, duration: SUMMARY_LOCK_MS, ease: 'Sine.easeOut' });
+      motionTween(this.scene, { targets: this.stain, alpha: 1, duration: SUMMARY_LOCK_MS, ease: 'Sine.easeOut' });
     }
-    this.scene.tweens.add({
+    motionTween(this.scene, {
       targets: this.panel,
       alpha: 1,
       delay: SUMMARY_LOCK_MS * 0.6,
