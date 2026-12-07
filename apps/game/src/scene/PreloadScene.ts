@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { ASSET_MANIFEST, IMAGE_SIZES } from '../assets';
+import { t } from '../i18n';
 import { makeText } from './placeholders';
 import type { StartSceneData } from './StartScene';
 
@@ -20,8 +21,8 @@ export class PreloadScene extends Phaser.Scene {
 
   preload(): void {
     const { width, height } = this.scale;
-    const label = makeText(this, width / 2, height / 2, 56, 'Ładowanie…');
-    this.load.on('progress', (p: number) => label.setText(`Ładowanie… ${Math.round(p * 100)}%`));
+    const label = makeText(this, width / 2, height / 2, 56, t('loading'));
+    this.load.on('progress', (p: number) => label.setText(`${t('loading')} ${Math.round(p * 100)}%`));
     this.load.on('loaderror', (f: { key: string }) => console.warn(`asset failed to load: ${f.key}`));
     for (const [key, path] of Object.entries(ASSET_MANIFEST.images)) {
       const size = IMAGE_SIZES[key];

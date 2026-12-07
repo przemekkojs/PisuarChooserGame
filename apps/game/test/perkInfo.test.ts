@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLanguage } from '../src/i18n';
 import { createGame, perkPrice, type GameState } from '@pisuar/core';
 import { continueInfo, skipInfo } from '../src/scene/perkInfo';
 
@@ -31,5 +32,15 @@ describe('continueInfo', () => {
     expect(continueInfo({ ...s, endedByPlayer: true }).enabled).toBe(false);
     const used = { ...s, perkUses: { skip: 0, continue: 2 }, balance: p2 - 1 };
     expect(continueInfo(used)).toEqual({ label: `Kontynuuj (${p2})`, price: p2, enabled: false });
+  });
+});
+
+describe('perk labels in English', () => {
+  afterEach(() => setLanguage('pl'));
+  it('translates the skip and continue labels', () => {
+    setLanguage('en');
+    const s = base();
+    expect(skipInfo(s).label).toBe(`Skip level (${perkPrice('skip', s.perkUses.skip)})`);
+    expect(continueInfo(s).label).toBe(`Continue (${perkPrice('continue', s.perkUses.continue)})`);
   });
 });

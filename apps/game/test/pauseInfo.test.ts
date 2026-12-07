@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLanguage } from '../src/i18n';
 import { createGame, type Difficulty } from '@pisuar/core';
 import { pauseLines } from '../src/scene/pauseInfo';
 
@@ -29,5 +30,21 @@ describe('pauseLines', () => {
   it('formats time with one decimal', () => {
     const s = { ...state('easy'), timeLeftMs: 12345 };
     expect(pauseLines(s)).toContain('Pozostały czas: 12.3 s');
+  });
+});
+
+describe('pauseLines in English', () => {
+  afterEach(() => setLanguage('pl'));
+  it('translates every row', () => {
+    setLanguage('en');
+    const s = state('hard');
+    const lines = pauseLines(s);
+    expect(lines).toContain('Difficulty: Hard');
+    expect(lines).toContain('Level: 4');
+    expect(lines).toContain('Points: 42');
+    expect(lines).toContain(`Record: ${s.record}`);
+    expect(lines.some((l) => l.startsWith('Time left: ') && l.endsWith(' s'))).toBe(true);
+    expect(lines).toContain('Skips: 2');
+    expect(lines).toContain('Continues: 1');
   });
 });

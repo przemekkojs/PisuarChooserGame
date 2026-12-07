@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { motionTween } from './motion';
+import { t } from '../i18n';
 import type { GameState } from '@pisuar/core';
 import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
 import { contains, type Rect } from './layout';
@@ -56,7 +57,7 @@ export class SummaryOverlay {
     const add = scene.add;
     this.root = add.container(0, 0).setDepth(100).setVisible(false);
     this.root.add(add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.75));
-    this.titleText = makeText(scene, width / 2, 110, 100, 'Zsikałeś się!').setColor(PALETTE.textBad);
+    this.titleText = makeText(scene, width / 2, 110, 100, t('summary.peed')).setColor(PALETTE.textBad);
     this.root.add(this.titleText);
 
     const cx = width / 2;
@@ -131,8 +132,8 @@ export class SummaryOverlay {
     const sum = summaryInfo(s);
     this.titleText.setText(sum.title).setColor(sum.wet ? PALETTE.textBad : PALETTE.text);
     this.continueEnabled = info.enabled;
-    this.solvedText.setText(`Rozwiązane poziomy: ${s.playerLevel}`);
-    this.recordText.setText(`Rekord: ${s.record}`);
+    this.solvedText.setText(t('summary.solved', { n: s.playerLevel }));
+    this.recordText.setText(t('common.record', { n: s.record }));
     this.continueText.setText(info.label);
     // After a voluntary "Zakończ turę" there is no Kontynuuj at all.
     this.continueBg.setVisible(!s.endedByPlayer);

@@ -49,8 +49,8 @@ describe('dictionaries', () => {
   });
   it('t uses the current language', () => {
     setLanguage('en');
-    expect(t('test.hello', { name: 'Bob' })).toBe('Hello Bob');
+    expect(t('common.points', { n: 5 })).toBe('Points: 5');
     setLanguage('pl');
-    expect(t('test.hello', { name: 'Bob' })).toBe('Cześć Bob');
+    expect(t('common.points', { n: 5 })).toBe('Punkty: 5');
   });
 });

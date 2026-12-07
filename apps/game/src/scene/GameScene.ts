@@ -29,6 +29,7 @@ import { perfEnabled } from '../perfStats';
 import { PerfOverlay } from './PerfOverlay';
 import { SlotPool } from './markerPool';
 import { ReactionFx } from './ReactionFx';
+import { t } from '../i18n';
 import { cameraFlash, cameraShake, motionTween } from './motion';
 import { canSkipResult, type ResultKind } from './resultSkip';
 import { heroReaction, occupiedReaction } from './reactionView';
@@ -306,7 +307,7 @@ export class GameScene extends Phaser.Scene {
           playSound(this, 'pick_good');
           this.clearMarkers();
           cameraFlash(this, 200, 46, 204, 113);
-          this.say('Dobrze!', PALETTE.textGood);
+          this.say(t('game.good'), PALETTE.textGood);
           this.reactFx(heroReaction('best', null), ev.index);
           this.showResult(ev.best, 'best');
           break;
@@ -315,7 +316,7 @@ export class GameScene extends Phaser.Scene {
           this.clearMarkers();
           {
             const lost = actualLoss(this.balanceBefore, s.balance);
-            this.say(lost > 0 ? `Źle! −${lost}` : 'Źle!', PALETTE.textBad);
+            this.say(lost > 0 ? t('game.badLoss', { n: lost }) : t('game.bad'), PALETTE.textBad);
           }
           this.reactFx(heroReaction('worse', ev.reason), ev.index);
           this.showResult(ev.best, 'worse');
