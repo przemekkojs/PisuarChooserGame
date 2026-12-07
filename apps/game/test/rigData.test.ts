@@ -48,3 +48,14 @@ describe('rigData', () => {
     expect(v).toBeLessThan(2000);
   });
 });
+
+describe('poseFor arm convention (outward-positive)', () => {
+  it('uses outward-positive angles for both arms', () => {
+    const a = (p: Pose) => poseFor('plain', p);
+    expect([a('happy').armL.angle, a('happy').armR.angle]).toEqual([150, 150]);
+    expect([a('slip').armL.angle, a('slip').armR.angle]).toEqual([70, 70]);
+    expect([a('brawl').armL.angle, a('brawl').armR.angle]).toEqual([110, 110]);
+    expect([a('sick').armL.angle, a('sick').armR.angle]).toEqual([-40, 0]);
+    expect([a('stare').armL.angle, a('stare').armR.angle]).toEqual([0, 0]);
+  });
+});

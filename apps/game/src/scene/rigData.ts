@@ -53,13 +53,17 @@ export interface PartPose { angle: number; dy: number }
 
 const pp = (angle = 0, dy = 0): PartPose => ({ angle, dy });
 
+/**
+ * Arm angles are OUTWARD-POSITIVE for both arms (degrees); CharacterRig applies
+ * `angle` to armL and `-angle` to armR (the flipX copy, since flipX does not mirror rotation).
+ */
 export function poseFor(_kind: RigKind, pose: Pose): Record<PartName, PartPose> {
   switch (pose) {
-    case 'happy': return { body: pp(0, -4), head: pp(), armL: pp(-150), armR: pp(-150) };
-    case 'slip': return { body: pp(), head: pp(12), armL: pp(-70), armR: pp(70) };
-    case 'sick': return { body: pp(), head: pp(18), armL: pp(40), armR: pp() };
+    case 'happy': return { body: pp(0, -4), head: pp(), armL: pp(150), armR: pp(150) };
+    case 'slip': return { body: pp(), head: pp(12), armL: pp(70), armR: pp(70) };
+    case 'sick': return { body: pp(), head: pp(18), armL: pp(-40), armR: pp() };
     case 'stare': return { body: pp(), head: pp(-12), armL: pp(), armR: pp() };
-    case 'brawl': return { body: pp(), head: pp(), armL: pp(-110), armR: pp(110) };
+    case 'brawl': return { body: pp(), head: pp(), armL: pp(110), armR: pp(110) };
     default: return { body: pp(), head: pp(), armL: pp(), armR: pp() };
   }
 }
