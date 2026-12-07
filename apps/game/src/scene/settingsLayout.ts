@@ -1,10 +1,12 @@
+import { LEFT_SLOT } from './topBarLayout';
 import { GAME_WIDTH } from '../constants';
 import type { Rect } from './layout';
 
 /** Pure layout and slider maths of the settings window (no Phaser). */
 
 /** Gear button on the start screen, top-right. */
-export const GEAR_RECT: Rect = { x: GAME_WIDTH - 32 - 120, y: 32, w: 120, h: 120 };
+/** The gear lives in the top bar's left slot. */
+export const GEAR_RECT: Rect = LEFT_SLOT;
 /** Music volume track (the knob moves along its x range). */
 export const SLIDER_TRACK: Rect = { x: 560, y: 430, w: 800, h: 24 };
 export const CHECKBOX_RECT: Rect = { x: 560, y: 590, w: 90, h: 90 };

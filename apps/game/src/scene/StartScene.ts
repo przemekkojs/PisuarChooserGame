@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
-import type { Difficulty } from '@pisuar/core';
 import type { Session } from '../session';
-import { contains, type Rect } from './layout';
+import { contains } from './layout';
 import { makeText, outlinedRect, PALETTE } from './placeholders';
 import type { GameSceneData } from './GameScene';
 import { App } from '@capacitor/app';
@@ -11,19 +10,15 @@ import { t } from '../i18n';
 import { music } from '../music';
 import { getSettings, getSettingsStore } from '../settings';
 import { SettingsOverlay } from './SettingsOverlay';
-import { difficultyLabel } from './pauseInfo';
 import { GEAR_RECT } from './settingsLayout';
 import { MenuBackdrop } from './menuBackdrop';
+import { MENU_BUTTONS, MENU_BUTTON_ALPHA, MENU_TITLE_Y, menuButtonLabel } from './menuButtons';
+import { TopBar } from './TopBar';
+import { BAR_DEPTH } from './topBarLayout';
 
 export interface StartSceneData {
   session: Session;
 }
-
-const BUTTONS: { d: Difficulty; rect: Rect }[] = [
-  { d: 'easy', rect: { x: 100, y: 620, w: 520, h: 260 } },
-  { d: 'medium', rect: { x: 700, y: 620, w: 520, h: 260 } },
-  { d: 'hard', rect: { x: 1300, y: 620, w: 520, h: 260 } },
-];
 
 /** Ignore taps briefly so the tap that left the previous screen cannot start a run. */
 const START_LOCK_MS = 300;
@@ -54,17 +49,23 @@ export class StartScene extends Phaser.Scene {
     this.add.rectangle(width / 2, height / 2, width, height, PALETTE.background);
     const backdrop = new MenuBackdrop(this);
     backdrop.start();
-    makeText(this, width / 2, 200, 120, 'Pisuar Chooser');
-    makeText(this, width / 2, 360, 56, t('common.points', { n: this.session.getBalance() })).setColor(PALETTE.textDim);
-    makeText(this, width / 2, 500, 64, t('start.chooseDifficulty'));
+    makeText(this, width / 2, MENU_TITLE_Y, 120, 'Pisuar Chooser');
+    new TopBar(this).setBalance(this.session.getBalance());
 
     const g = this.add.graphics();
-    for (const b of BUTTONS) {
-      outlinedRect(g, b.rect, PALETTE.button, 20);
-      const cx = b.rect.x + b.rect.w / 2;
-      makeText(this, cx, b.rect.y + 95, 80, difficultyLabel(b.d));
-      makeText(this, cx, b.rect.y + 195, 48, t('common.record', { n: records[b.d] })).setColor(PALETTE.textDim);
+    for (const b of MENU_BUTTONS) {
+      g.setAlpha(1);
+      outlinedRect(g, b.rect, b.fill, 20);
+      // Speckle texture, drawn once (cosmetic randomness).
+      g.fillStyle(0x000000, 0.15);
+      for (let i = 0; i < 30; i++) {
+        const sx = b.rect.x + 12 + Math.random() * (b.rect.w - 24);
+        const sy = b.rect.y + 12 + Math.random() * (b.rect.h - 24);
+        g.fillCircle(sx, sy, 3 + Math.random() * 4);
+      }
+      makeText(this, b.rect.x + b.rect.w / 2, b.rect.y + b.rect.h / 2, 64, menuButtonLabel(b.d, records[b.d]));
     }
+    g.setAlpha(MENU_BUTTON_ALPHA);
 
     this.drawGear();
     this.settingsOverlay = new SettingsOverlay(this, () => {
@@ -92,15 +93,17 @@ export class StartScene extends Phaser.Scene {
   private drawGear(): void {
     const cx = GEAR_RECT.x + GEAR_RECT.w / 2;
     const cy = GEAR_RECT.y + GEAR_RECT.h / 2;
-    this.add.rectangle(cx, cy, GEAR_RECT.w, GEAR_RECT.h, PALETTE.button).setStrokeStyle(6, PALETTE.outline);
+    const k = GEAR_RECT.w / 120; // shapes were tuned for a 120 px button
+    this.add.rectangle(cx, cy, GEAR_RECT.w, GEAR_RECT.h, PALETTE.button).setStrokeStyle(6, PALETTE.outline).setDepth(BAR_DEPTH);
     for (let i = 0; i < 8; i++) {
       const a = (i * Math.PI) / 4;
       this.add
-        .rectangle(cx + Math.cos(a) * 36, cy + Math.sin(a) * 36, 20, 12, 0xdfe6ee)
-        .setRotation(a);
+        .rectangle(cx + Math.cos(a) * 36 * k, cy + Math.sin(a) * 36 * k, 20 * k, 12 * k, 0xdfe6ee)
+        .setRotation(a)
+        .setDepth(BAR_DEPTH);
     }
-    this.add.circle(cx, cy, 28, 0xdfe6ee);
-    this.add.circle(cx, cy, 12, PALETTE.button);
+    this.add.circle(cx, cy, 28 * k, 0xdfe6ee).setDepth(BAR_DEPTH);
+    this.add.circle(cx, cy, 12 * k, PALETTE.button).setDepth(BAR_DEPTH);
   }
 
   private onTap(x: number, y: number): void {
@@ -110,7 +113,7 @@ export class StartScene extends Phaser.Scene {
       this.settingsOverlay.show();
       return;
     }
-    const b = BUTTONS.find((btn) => contains(btn.rect, x, y));
+    const b = MENU_BUTTONS.find((btn) => contains(btn.rect, x, y));
     if (!b) return;
     const data: GameSceneData = { session: this.session, game: this.session.newGame(b.d) };
     this.scene.start('GameScene', data);
