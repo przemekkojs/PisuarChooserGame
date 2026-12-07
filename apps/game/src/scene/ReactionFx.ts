@@ -49,8 +49,9 @@ export class ReactionFx {
   playHero(reaction: HeroReaction, rect: Rect): void {
     this.clear();
     const x0 = rect.x + rect.w / 2;
-    const rig = this.hero(standRect(rect));
-    const glyphY = standRect(rect).y - rect.h * 0.02;
+    const stand = standRect(rect);
+    const rig = this.hero(stand);
+    const glyphY = stand.y - rect.h * 0.02;
     switch (reaction) {
       case 'happy':
         rig?.setPose('happy');

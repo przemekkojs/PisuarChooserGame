@@ -152,6 +152,7 @@ describe('standRect / floorStripH', () => {
       expect(s.x).toBeGreaterThanOrEqual(r.x);
       expect(s.x + s.w).toBeLessThanOrEqual(r.x + r.w + EPS);
       expect(s.y).toBeGreaterThanOrEqual(0);
+      expect(s.y + s.h).toBeLessThanOrEqual(H);
     });
   }
 
