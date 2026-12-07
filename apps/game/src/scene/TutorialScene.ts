@@ -88,6 +88,9 @@ export class TutorialScene extends Phaser.Scene {
     }
     this.rigLayer = new RigLayer(this);
     this.boardFx = new BoardFx(this);
+    // Slot images are rebuilt per slide (later in display order): keep people and effects above them.
+    this.rigLayer.container.setDepth(20);
+    this.boardFx.container.setDepth(30);
     this.reactionFx = new ReactionFx(this, undefined, (rig) => this.rigLayer.isLive(rig));
     this.banner = new GoodBanner(this);
 
