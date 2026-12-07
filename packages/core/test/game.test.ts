@@ -3,6 +3,7 @@ import { createGame } from '../src/game';
 import type { Game, GameEvent } from '../src/game';
 import { bestIndices } from '../src/cost';
 import { evaluatePick, occupiedPenaltyMs } from '../src/scoring';
+import { pickReason } from '../src/reason';
 import { levelParams } from '../src/difficulty';
 import type { Difficulty } from '../src/difficulty';
 import { applyEvent, TELEGRAPH_MS } from '../src/events';
@@ -81,7 +82,7 @@ describe('full flow', () => {
 
     const best = bestIndices(g.state.board);
     const e3 = g.dispatch({ type: 'pickUrinal', index: best[0]! });
-    expect(e3).toEqual([{ type: 'PickedBest', best }, { type: 'NewRecord', difficulty: 'easy', level: 1 }]);
+    expect(e3).toEqual([{ type: 'PickedBest', index: best[0]!, best }, { type: 'NewRecord', difficulty: 'easy', level: 1 }]);
     expect(g.state.phase).toBe('LEVEL_RESULT');
     expect(g.state.playerLevel).toBe(1);
     expect(g.state.balance).toBe(10);
@@ -103,7 +104,14 @@ describe('pickUrinal', () => {
     const { delta, best } = evaluatePick(g.state.board, i);
     expect(delta).toBeLessThan(0);
     const ev = g.dispatch({ type: 'pickUrinal', index: i });
-    expect(ev[0]).toEqual({ type: 'PickedWorse', best, lost: -delta });
+    expect(ev[0]).toEqual({
+      type: 'PickedWorse',
+      index: i,
+      best,
+      lost: -delta,
+      reason: pickReason(g.state.board, i),
+    });
+    expect(pickReason(g.state.board, i)).not.toBeNull();
     expect(g.state.balance).toBe(100 + delta);
     expect(g.state.playerLevel).toBe(1);
     expect(g.state.phase).toBe('LEVEL_RESULT');
@@ -127,7 +135,7 @@ describe('pickUrinal', () => {
     expect(pen).toBe(1500);
     const before = g.state.timeLeftMs;
     expect(g.dispatch({ type: 'pickUrinal', index: i })).toEqual([
-      { type: 'PickedOccupied', index: i, penaltyMs: pen },
+      { type: 'PickedOccupied', index: i, penaltyMs: pen, occupant: g.state.board[i]!.occupant!.kind },
     ]);
     expect(g.state.timeLeftMs).toBe(before - pen);
     expect(g.state.phase).toBe('PLAYING');
@@ -147,7 +155,7 @@ describe('pickUrinal', () => {
     const i = occupiedIndex(g);
     const ev = g.dispatch({ type: 'pickUrinal', index: i });
     expect(ev).toEqual([
-      { type: 'PickedOccupied', index: i, penaltyMs: 1500 },
+      { type: 'PickedOccupied', index: i, penaltyMs: 1500, occupant: g.state.board[i]!.occupant!.kind },
       { type: 'TimedOut' },
     ]);
     expect(g.state.phase).toBe('SUMMARY');
@@ -639,7 +647,9 @@ describe('pickUrinal on gap, child and parent', () => {
         seen.add(kind);
         const pct = kind === 'gap' ? 0.2 : 0.1;
         const penaltyMs = Math.floor((time * pct) / 100) * 100;
-        expect(g.dispatch({ type: 'pickUrinal', index })).toEqual([{ type: 'PickedOccupied', index, penaltyMs }]);
+        expect(g.dispatch({ type: 'pickUrinal', index })).toEqual([
+          { type: 'PickedOccupied', index, penaltyMs, occupant: kind },
+        ]);
         expect(g.state.phase).toBe('PLAYING');
         break;
       }
@@ -727,8 +737,14 @@ describe('dynamic events (mop)', () => {
     const evs = g.dispatch({ type: 'pickUrinal', index: ev.index });
     expect(evs[0]).toEqual(
       expected.kind === 'best'
-        ? { type: 'PickedBest', best: expected.best }
-        : { type: 'PickedWorse', best: expected.best, lost: -expected.delta },
+        ? { type: 'PickedBest', index: ev.index, best: expected.best }
+        : {
+            type: 'PickedWorse',
+            index: ev.index,
+            best: expected.best,
+            lost: -expected.delta,
+            reason: pickReason(before, ev.index),
+          },
     );
     expect(g.state.board).toEqual(before);
     expect(g.state.pending).toEqual([]);
