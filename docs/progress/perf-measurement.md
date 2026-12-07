@@ -40,3 +40,14 @@ Zatwierdzony przez właściciela plan awaryjny (jeszcze NIE zbudowany): tylko je
 |---|---|---|---|
 | Trudny, 18 pisuarów, animacje włączone | | | |
 | Trudny, 18 pisuarów, „Wyłącz animacje” | | | |
+
+## Art pass 2 (postacie na podłodze, animowane menu, banner „Dobrze”)
+
+Co doszło: tło menu z 10 pisuarami (poziom Trudny z core), do 10 rigów postaci plus `BoardFx`, przyciemnienie; pulowany banner „Dobrze” (bez tworzenia obiektów w trakcie gry). W przeglądarce (`?perf`) menu i gra trzymały ok. 60 FPS (limit vsync).
+
+Do zmierzenia na telefonie (A57):
+
+| Warunek | FPS | avg ms | worst ms |
+|---|---|---|---|
+| Menu, bezczynne (animacje włączone) | | | |
+| Trudny, 18 pisuarów | | | |
