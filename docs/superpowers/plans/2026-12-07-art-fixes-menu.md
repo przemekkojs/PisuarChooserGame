@@ -10,6 +10,16 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-07-art-fixes-menu-design.md` (builds on part 1, branch `feat/art-characters`; continue on that branch).
 
+## Resume notes (read this first when coming back)
+
+- **Status:** plan approved by the owner, **not started**. Nothing from this plan is implemented.
+- **Branch:** `feat/art-characters` (unmerged to `main`; contains art pass 1, phone-tested at >= 80 FPS on 18 urinals). Continue on it; docs commit 67f4d53 is the tip. Working tree was clean. Unrelated user files `install.bat`, `install-debug.bat` may show up: leave them alone.
+- **Next action:** pick an execution mode (owner earlier chose subagent-driven, "SDD"), then run `superpowers:subagent-driven-development` on this plan, Task 1 first. Create a new ledger via `sdd-workspace` for this plan (the old ledger `.superpowers/sdd/2026-12-07-art-board-characters/` belongs to art pass 1; leave it).
+- **Where things live (so you need not explore):** scene code in `apps/game/src/scene/` (`GameScene.ts` board and events, `StartScene.ts` menu, `RigLayer.ts` live occupant rigs with `sync/rigAt/isLive`, `CharacterRig.ts` cut-out figure, `ReactionFx.ts` hero and brawl, `BoardFx.ts` drip/stink/flies, `layout.ts` slot rects, `motion.ts` the only tween path, `markerPool.ts` `SlotPool`). Pure rig data in `rigData.ts`, effect planning in `fxPlan.ts`. Core (`packages/core`) exports `generateBoard`, `levelParams`, `startDifficultyLevel`, `applyEvent`, `createRng`. Settings: `apps/game/src/settings.ts` (`getSettings().animationsDisabled`). Strings: `apps/game/src/strings.ts` (`game.good` exists).
+- **Commands:** tests `npm test -w @pisuar/game`; typecheck `npm run typecheck -w @pisuar/game`; dev server `.claude/launch.json` "game-dev" port 5173 (`?perf` overlay, `?perf&lang=en_US`); the browser pane must be shown with `mcp__ccd_view__show_pane` pane "preview" or requestAnimationFrame stalls (subagents often could not see animations; the owner verifies on the phone). Perf APK: `npm run build:android:perf -w @pisuar/game`, then `gradlew.bat assembleDebug` from PowerShell in `apps/game/android` (the npm script fails to find `gradlew.bat` here); APK at `apps/game/android/app/build/outputs/apk/debug/app-debug.apk`.
+- **Owner rules of thumb:** perf target is 60 FPS, no further optimisation wanted; all UI text in Polish and English; owner judges art on the phone. Known deferred items from art pass 1: full rebuild of rigs/particles on every board `Applied` event, hero rig not pooled, hero depth above overlays, test gaps (see its ledger if still present).
+- **After this plan:** the tutorial (menu option, first-launch auto-show, swipe/arrows, exit anytime, idea + characters + example solutions, both languages) is the next project; sound files with an `.md` catalogue (art pass part 3) is still open.
+
 ## Global Constraints
 - Perf budget >= 60 FPS on the Galaxy A57 at 18 urinals on Hard (part 1 measured >= 80); menu must not drop FPS; check with `?perf`.
 - All motion via `motionTween`; "Disable animations": static menu board (no arrivals/leavings, no particles), banner static.
