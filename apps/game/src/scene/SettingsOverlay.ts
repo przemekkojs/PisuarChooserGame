@@ -35,7 +35,7 @@ export class SettingsOverlay {
     const cx = GAME_WIDTH / 2;
     this.root = add.container(0, 0).setDepth(95).setVisible(false);
     this.root.add(add.rectangle(cx, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, PALETTE.background, 1));
-    this.root.add(makeText(scene, cx, 170, 100, t('settings.title')));
+    this.root.add(makeText(scene, cx, 210, 100, t('settings.title')));
 
     this.root.add(makeText(scene, cx, 350, 56, t('settings.music')));
     this.root.add(

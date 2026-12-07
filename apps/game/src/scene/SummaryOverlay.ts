@@ -57,7 +57,7 @@ export class SummaryOverlay {
     const add = scene.add;
     this.root = add.container(0, 0).setDepth(100).setVisible(false);
     this.root.add(add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.75));
-    this.titleText = makeText(scene, width / 2, 110, 100, t('summary.peed')).setColor(PALETTE.textBad);
+    this.titleText = makeText(scene, width / 2, 195, 100, t('summary.peed')).setColor(PALETTE.textBad);
     this.root.add(this.titleText);
 
     const cx = width / 2;

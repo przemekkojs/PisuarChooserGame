@@ -33,3 +33,16 @@ describe('actualLoss', () => {
     expect(actualLoss(5, 15)).toBe(0);
   });
 });
+
+describe('hudModel', () => {
+  it('centre is the level label, right side is the balance', async () => {
+    const { hudModel } = await import('../src/scene/format');
+    const { setLanguage } = await import('../src/i18n');
+    setLanguage('pl');
+    const s = { playerLevel: 2, balance: 140 } as unknown as Parameters<typeof hudModel>[0];
+    expect(hudModel(s)).toEqual({ centre: 'Poziom: 3', balance: 140 });
+    setLanguage('en');
+    expect(hudModel(s).centre).toBe('Level: 3');
+    setLanguage('pl');
+  });
+});

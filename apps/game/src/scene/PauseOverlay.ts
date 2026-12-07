@@ -37,8 +37,8 @@ export class PauseOverlay {
     const add = scene.add;
     this.root = add.container(0, 0).setDepth(90).setVisible(false);
     this.root.add(add.rectangle(width / 2, height / 2, width, height, PALETTE.background, 1));
-    this.root.add(makeText(scene, width / 2, 120, 110, t('pause.title')));
-    this.info = makeText(scene, width / 2, 490, 50).setLineSpacing(12);
+    this.root.add(makeText(scene, width / 2, 215, 110, t('pause.title')));
+    this.info = makeText(scene, width / 2, 545, 50).setLineSpacing(12);
     this.root.add(this.info);
     const g = add.graphics();
     outlinedRect(g, RESUME_RECT, PALETTE.button);
