@@ -1,0 +1,22 @@
+import { GAME_WIDTH } from '../constants';
+import type { Rect } from './layout';
+
+/** Pure layout and slider maths of the settings window (no Phaser). */
+
+/** Gear button on the start screen, top-right. */
+export const GEAR_RECT: Rect = { x: GAME_WIDTH - 32 - 120, y: 32, w: 120, h: 120 };
+/** Music volume track (the knob moves along its x range). */
+export const SLIDER_TRACK: Rect = { x: 560, y: 430, w: 800, h: 24 };
+export const CHECKBOX_RECT: Rect = { x: 560, y: 590, w: 90, h: 90 };
+export const CLOSE_RECT: Rect = { x: GAME_WIDTH / 2 - 200, y: 830, w: 400, h: 130 };
+
+/** Volume 0-100 for a pointer at `x` over the track (clamped, whole numbers). */
+export function sliderValueAt(track: Rect, x: number): number {
+  const f = (x - track.x) / track.w;
+  return Math.round(Math.min(1, Math.max(0, f)) * 100);
+}
+
+/** Knob x for a volume (clamped to 0-100). */
+export function sliderKnobX(track: Rect, value: number): number {
+  return track.x + (Math.min(100, Math.max(0, value)) / 100) * track.w;
+}

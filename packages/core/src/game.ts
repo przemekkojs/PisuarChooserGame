@@ -1,4 +1,6 @@
-import type { Board } from './types';
+import type { Board, OccupantKind } from './types';
+import { pickReason } from './reason';
+import type { PickReason } from './reason';
 import type { Difficulty, DynamicKind } from './difficulty';
 import type { PerkType } from './perks';
 import { levelParams, startDifficultyLevel } from './difficulty';
@@ -27,9 +29,9 @@ export type Command =
 export type GameEvent =
   | { type: 'DoorOpening' }
   | { type: 'LevelStarted'; board: Board; timeMs: number }
-  | { type: 'PickedBest'; best: number[] }
-  | { type: 'PickedWorse'; best: number[]; lost: number }
-  | { type: 'PickedOccupied'; index: number; penaltyMs: number }
+  | { type: 'PickedBest'; index: number; best: number[] }
+  | { type: 'PickedWorse'; index: number; best: number[]; lost: number; reason: PickReason | null }
+  | { type: 'PickedOccupied'; index: number; penaltyMs: number; occupant: OccupantKind }
   | { type: 'TimedOut' }
   | { type: 'PerkBought'; perk: PerkType; price: number }
   | { type: 'PerkRejected'; perk: PerkType }
@@ -140,7 +142,7 @@ export function createGame(opts: GameOptions): Game {
     const slot = s.board[index]!;
     if (slot.occupant) {
       const penaltyMs = occupiedPenaltyMs(s.board, index, s.levelTimeMs);
-      const ev: GameEvent[] = [{ type: 'PickedOccupied', index, penaltyMs }];
+      const ev: GameEvent[] = [{ type: 'PickedOccupied', index, penaltyMs, occupant: slot.occupant.kind }];
       s.timeLeftMs -= penaltyMs;
       ev.push(...(s.timeLeftMs <= 0 ? [timeOut()] : advanceEvents()));
       return ev;
@@ -148,7 +150,9 @@ export function createGame(opts: GameOptions): Game {
     const { kind, delta, best } = evaluatePick(s.board, index);
     s.balance = Math.max(0, s.balance + delta);
     const ev: GameEvent[] =
-      kind === 'best' ? [{ type: 'PickedBest', best }] : [{ type: 'PickedWorse', best, lost: -delta }];
+      kind === 'best'
+        ? [{ type: 'PickedBest', index, best }]
+        : [{ type: 'PickedWorse', index, best, lost: -delta, reason: pickReason(s.board, index) }];
     s.playerLevel += 1;
     s.pending = [];
     s.phase = 'LEVEL_RESULT';

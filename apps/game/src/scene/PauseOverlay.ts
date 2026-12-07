@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { GameState } from '@pisuar/core';
 import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
+import { t } from '../i18n';
 import { contains, type Rect } from './layout';
 import { pauseLines } from './pauseInfo';
 import { makeText, outlinedRect, PALETTE } from './placeholders';
@@ -36,15 +37,15 @@ export class PauseOverlay {
     const add = scene.add;
     this.root = add.container(0, 0).setDepth(90).setVisible(false);
     this.root.add(add.rectangle(width / 2, height / 2, width, height, PALETTE.background, 1));
-    this.root.add(makeText(scene, width / 2, 120, 110, 'Pauza'));
+    this.root.add(makeText(scene, width / 2, 120, 110, t('pause.title')));
     this.info = makeText(scene, width / 2, 490, 50).setLineSpacing(12);
     this.root.add(this.info);
     const g = add.graphics();
     outlinedRect(g, RESUME_RECT, PALETTE.button);
     outlinedRect(g, END_RECT, PALETTE.button);
     this.root.add(g);
-    this.root.add(makeText(scene, RESUME_RECT.x + BTN_W / 2, RESUME_RECT.y + BTN_H / 2, 56, 'Wznów'));
-    this.root.add(makeText(scene, END_RECT.x + BTN_W / 2, END_RECT.y + BTN_H / 2, 56, 'Zakończ turę'));
+    this.root.add(makeText(scene, RESUME_RECT.x + BTN_W / 2, RESUME_RECT.y + BTN_H / 2, 56, t('pause.resume')));
+    this.root.add(makeText(scene, END_RECT.x + BTN_W / 2, END_RECT.y + BTN_H / 2, 56, t('pause.endRun')));
   }
 
   get visible(): boolean {

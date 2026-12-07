@@ -145,10 +145,10 @@ const images = {
 };
 for (const [k, f] of Object.entries(images)) writeFileSync(resolve(pub, 'assets', `${k}.svg`), f());
 
-// 0.2 s of 16-bit PCM mono 22050 Hz silence.
-function wav() {
+// Silence of `seconds` (default 0.2 s): 16-bit PCM mono 22050 Hz.
+function wav(seconds = 0.2) {
   const rate = 22050;
-  const samples = Math.round(rate * 0.2);
+  const samples = Math.round(rate * seconds);
   const dataLen = samples * 2;
   const b = Buffer.alloc(44 + dataLen);
   b.write('RIFF', 0, 'ascii'); b.writeUInt32LE(36 + dataLen, 4); b.write('WAVE', 8, 'ascii');
@@ -160,4 +160,6 @@ function wav() {
 for (const k of ['door_open', 'pick_good', 'pick_bad', 'pick_occupied', 'timeout', 'perk', 'tick']) {
   writeFileSync(resolve(pub, 'audio', `${k}.wav`), wav());
 }
+// Placeholder looping music: 2 s of silence (the real track replaces the file).
+writeFileSync(resolve(pub, 'audio', 'music_loop.wav'), wav(2));
 console.log('assets generated');

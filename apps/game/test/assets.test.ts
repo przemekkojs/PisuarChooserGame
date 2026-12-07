@@ -18,7 +18,7 @@ describe('asset manifest', () => {
       ],
     );
     expect(Object.keys(ASSET_MANIFEST.sounds).sort()).toEqual(
-      ['door_open', 'perk', 'pick_bad', 'pick_good', 'pick_occupied', 'tick', 'timeout'],
+      ['door_open', 'music_loop', 'perk', 'pick_bad', 'pick_good', 'pick_occupied', 'tick', 'timeout'],
     );
   });
 

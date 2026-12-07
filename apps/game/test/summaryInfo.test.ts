@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLanguage } from '../src/i18n';
 import { createGame, type GameState } from '@pisuar/core';
 import { summaryInfo } from '../src/scene/summaryInfo';
 
@@ -20,5 +21,14 @@ describe('summaryInfo', () => {
       title: 'Koniec tury',
       wet: false,
     });
+  });
+});
+
+describe('summaryInfo in English', () => {
+  afterEach(() => setLanguage('pl'));
+  it('translates both titles', () => {
+    setLanguage('en');
+    expect(summaryInfo({ ...base(), endedByPlayer: false }).title).toBe('You peed yourself!');
+    expect(summaryInfo({ ...base(), endedByPlayer: true }).title).toBe('Run ended');
   });
 });

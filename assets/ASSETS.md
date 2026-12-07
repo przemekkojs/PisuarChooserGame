@@ -47,6 +47,7 @@ Wszystkie obecne pliki: WAV 16-bit PCM mono 22050 Hz, 0,2 s **ciszy** (placehold
 | `timeout` | `audio/timeout.wav` | Koniec czasu — bohater się zsikał | Komiczne chlupnięcie/opadający dźwięk, 0,6–1,2 s |
 | `perk` | `audio/perk.wav` | Zakup perka (pominięcie / kontynuacja) | Monety „kasa”, ok. 0,3–0,5 s |
 | `tick` | `audio/tick.wav` | Tykanie zegara (na razie nieużywane w grze) | Bardzo krótki „tik”, ok. 0,05–0,1 s |
+| `music_loop` | `audio/music_loop.wav` | Muzyka w tle, zapętlona (głośność z ustawień, 0–100) | Docelowo kilkadziesiąt sekund, bezszwowa pętla; teraz 2 s ciszy |
 
 Dźwięki odtwarza `playSound` (`apps/game/src/audio.ts`); błędy są ignorowane, a flaga `muted` domyślnie wynosi `false` (brak UI ustawień).
 

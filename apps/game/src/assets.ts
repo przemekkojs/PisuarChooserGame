@@ -57,5 +57,6 @@ export const ASSET_MANIFEST: AssetManifest = {
     timeout: 'audio/timeout.wav',
     perk: 'audio/perk.wav',
     tick: 'audio/tick.wav',
+    music_loop: 'audio/music_loop.wav',
   },
 };

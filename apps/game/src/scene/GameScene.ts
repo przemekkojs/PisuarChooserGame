@@ -25,6 +25,14 @@ import { shadowFor } from './eventView';
 import { PauseOverlay } from './PauseOverlay';
 import { SummaryOverlay } from './SummaryOverlay';
 import { IMAGE_SIZES } from '../assets';
+import { perfEnabled } from '../perfStats';
+import { PerfOverlay } from './PerfOverlay';
+import { SlotPool } from './markerPool';
+import { ReactionFx } from './ReactionFx';
+import { t } from '../i18n';
+import { cameraFlash, cameraShake, motionTween } from './motion';
+import { canSkipResult, type ResultKind } from './resultSkip';
+import { heroReaction, occupiedReaction } from './reactionView';
 import type { StartSceneData } from './StartScene';
 
 export interface GameSceneData {
@@ -46,6 +54,9 @@ const MAX_TICK_MS = 100;
 /** Extra vertical tap area above/below the urinal row. */
 const HIT_PAD_Y = 220;
 
+/** Font size of the pooled telegraph glyphs; scaled per urinal width. */
+const GLYPH_PX = 100;
+
 const FLOOR_H = IMAGE_SIZES.bg_floor!.h;
 /** Pause button in the top-left corner of the HUD. */
 const PAUSE_RECT: Rect = { x: 32, y: 32, w: 120, h: 120 };
@@ -59,10 +70,17 @@ export class GameScene extends Phaser.Scene {
   private session!: Session;
   private rects: Rect[] = [];
 
+  /** Build buffer for the static board; drawn once into `boardTex` and never shown itself. */
   private board!: Phaser.GameObjects.Container;
+  /** The baked static board: one image per frame instead of ~50 objects + Graphics. */
+  private boardTex: Phaser.GameObjects.RenderTexture | null = null;
   /** Telegraph markers by scheduled-event id; hidden together with the board. */
   private markerLayer!: Phaser.GameObjects.Container;
   private markers = new Map<number, Phaser.GameObjects.Container>();
+  /** Preallocated telegraph glyphs per event kind (2 each: two events can overlap from level 30). */
+  private glyphPools = new Map<DynamicKind, SlotPool<Phaser.GameObjects.Text>>();
+  /** The pooled glyph a live marker holds, returned to its pool on removal. */
+  private markerGlyphs = new Map<number, { kind: DynamicKind; text: Phaser.GameObjects.Text }>();
   /** Short-lived "applied" flash objects, so a rebuild/clear can drop them. */
   private flashFx = new Set<Phaser.GameObjects.GameObject>();
   private highlights!: Phaser.GameObjects.Graphics;
@@ -80,6 +98,13 @@ export class GameScene extends Phaser.Scene {
   /** Ignore taps until this scene time (door animation in progress). */
   private inputLockedUntil = 0;
   private lastSkipEnabled: boolean | null = null;
+  private reactionFx!: ReactionFx;
+  /** The pending auto-advance after a pick; a tap may cancel it (see `canSkipResult`). */
+  private resultTimer: Phaser.Time.TimerEvent | null = null;
+  private resultKind: ResultKind | null = null;
+  private resultAt = 0;
+  /** Debug frame-time overlay; null unless the `perf` build mode / `?perf` is on. */
+  private perf: PerfOverlay | null = null;
 
   constructor() {
     super('GameScene');
@@ -90,10 +115,16 @@ export class GameScene extends Phaser.Scene {
     this.session = data.session;
     this.run = data.game;
     this.rects = [];
+    this.boardTex = null;
+    this.resultTimer = null;
+    this.resultKind = null;
     this.markers = new Map();
+    this.glyphPools = new Map();
+    this.markerGlyphs = new Map();
     this.flashFx = new Set();
     this.inputLockedUntil = 0;
     this.lastSkipEnabled = null;
+    this.perf = null;
   }
 
   create(): void {
@@ -103,8 +134,18 @@ export class GameScene extends Phaser.Scene {
     else this.add.rectangle(width / 2, height * 0.5, width, height * 0.7, PALETTE.wall);
     if (hasTexture(this, 'bg_floor')) stretchImage(this, 'bg_floor', { x: 0, y: height - FLOOR_H, w: width, h: FLOOR_H });
 
-    this.board = this.add.container(0, 0);
+    this.board = this.add.container(0, 0).setVisible(false);
+    this.boardTex = this.add.renderTexture(0, 0, width, height).setOrigin(0, 0);
     this.markerLayer = this.add.container(0, 0);
+    this.reactionFx = new ReactionFx(this);
+    for (const kind of ['mop', 'arrive', 'leave'] as const) {
+      const { glyph, tint } = shadowFor(kind);
+      const texts = [0, 1].map(() =>
+        makeText(this, 0, 0, GLYPH_PX, glyph).setColor(`#${tint.toString(16).padStart(6, '0')}`).setVisible(false),
+      );
+      for (const t of texts) this.markerLayer.add(t);
+      this.glyphPools.set(kind, new SlotPool(texts));
+    }
     this.highlights = this.add.graphics();
     this.door = this.add.container(DOOR_RECT.x, DOOR_RECT.y);
     if (hasTexture(this, 'door')) {
@@ -149,15 +190,20 @@ export class GameScene extends Phaser.Scene {
     // which already persisted them as the events happened.
     const offHidden = onAppHidden(() => this.toStart());
     const offBack = onBackButton(() => this.onBack());
+    if (perfEnabled(import.meta.env.MODE, window.location.search)) this.perf = new PerfOverlay(this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       offHidden();
       offBack();
+      this.perf?.destroy();
+      this.perf = null;
+      this.reactionFx.clear();
     });
 
     this.syncFromState();
   }
 
   update(_time: number, delta: number): void {
+    this.perf?.frame(delta);
     // `tick` is a no-op outside PLAYING; the state is read once per frame.
     const events = this.run.dispatch({ type: 'tick', dtMs: Math.min(delta, MAX_TICK_MS) });
     const s = this.run.state;
@@ -172,6 +218,17 @@ export class GameScene extends Phaser.Scene {
     if (this.pause.tap(x, y)) return;
     if (this.time.now < this.inputLockedUntil) return;
     const s = this.run.state;
+    // A tap may skip the wait after a pick (never right away after a wrong one: the reaction explains it).
+    if (
+      s.phase === 'LEVEL_RESULT' &&
+      this.resultTimer &&
+      this.resultKind &&
+      canSkipResult(this.resultKind, this.time.now - this.resultAt)
+    ) {
+      this.resultTimer.remove(false);
+      this.advanceResult();
+      return;
+    }
     if (this.canPause(s) && contains(PAUSE_RECT, x, y)) {
       this.dispatch({ type: 'pause' });
       return;
@@ -249,23 +306,32 @@ export class GameScene extends Phaser.Scene {
         case 'PickedBest':
           playSound(this, 'pick_good');
           this.clearMarkers();
-          this.cameras.main.flash(200, 46, 204, 113);
-          this.say('Dobrze!', PALETTE.textGood);
-          this.showResult(ev.best);
+          cameraFlash(this, 200, 46, 204, 113);
+          this.say(t('game.good'), PALETTE.textGood);
+          this.reactFx(heroReaction('best', null), ev.index);
+          this.showResult(ev.best, 'best');
           break;
         case 'PickedWorse':
           playSound(this, 'pick_bad');
           this.clearMarkers();
           {
             const lost = actualLoss(this.balanceBefore, s.balance);
-            this.say(lost > 0 ? `Źle! −${lost}` : 'Źle!', PALETTE.textBad);
+            this.say(lost > 0 ? t('game.badLoss', { n: lost }) : t('game.bad'), PALETTE.textBad);
           }
-          this.showResult(ev.best);
+          this.reactFx(heroReaction('worse', ev.reason), ev.index);
+          this.showResult(ev.best, 'worse');
           break;
         case 'PickedOccupied':
           playSound(this, 'pick_occupied');
-          this.cameras.main.shake(200, 0.012);
+          cameraShake(this, 200, 0.012);
           this.floatText(this.rects[ev.index], `−${formatTime(ev.penaltyMs)} s`);
+          if (this.rects[ev.index]) {
+            this.reactionFx.playOccupied(
+              occupiedReaction(ev.occupant),
+              this.rects[ev.index]!,
+              occupantTextureKey(ev.occupant),
+            );
+          }
           this.flashTimer();
           break;
         case 'TimedOut':
@@ -317,6 +383,9 @@ export class GameScene extends Phaser.Scene {
   private syncFromState(s: Readonly<GameState> = this.run.state): void {
     const closed = s.phase === 'DOOR_CLOSED';
     this.tweens.killTweensOf([this.door, this.timerText]);
+    this.reactionFx.clear();
+    this.resultTimer?.remove(false);
+    this.resultTimer = null;
     this.inputLockedUntil = 0;
     this.buildBoard(s.board);
     this.highlights.clear();
@@ -341,6 +410,15 @@ export class GameScene extends Phaser.Scene {
     const g = this.add.graphics();
     this.board.add(g);
     board.forEach((slot, i) => this.drawSlotView(g, this.rects[i]!, slot));
+    // Bake: Phaser re-runs every Graphics command each frame, so the static board is
+    // drawn once into a texture and the build objects are dropped.
+    const tex = this.boardTex;
+    if (!tex) return;
+    this.board.setVisible(true);
+    tex.clear();
+    tex.draw(this.board);
+    this.board.setVisible(false);
+    this.board.removeAll(true);
   }
 
   /** One slot from textures where they exist, else the placeholder shapes. */
@@ -402,7 +480,7 @@ export class GameScene extends Phaser.Scene {
   private openDoorAnim(): void {
     this.inputLockedUntil = this.time.now + DOOR_OPEN_MS;
     this.setBoardVisible(true);
-    this.tweens.add({
+    motionTween(this, {
       targets: this.door,
       scaleX: 0,
       duration: DOOR_OPEN_MS,
@@ -412,7 +490,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private setBoardVisible(v: boolean): void {
-    this.board.setVisible(v);
+    this.boardTex?.setVisible(v);
     this.markerLayer.setVisible(v);
   }
 
@@ -420,7 +498,6 @@ export class GameScene extends Phaser.Scene {
   private addMarker(id: number, kind: DynamicKind, index: number): void {
     const r = this.rects[index];
     if (!r || this.markers.has(id)) return;
-    const { glyph, tint } = shadowFor(kind);
     const m = this.add.container(0, 0);
     if (hasTexture(this, 'shadow')) m.add(stretchImage(this, 'shadow', { x: r.x, y: r.y + r.h * 0.35, w: r.w, h: r.h * 0.65 }));
     else {
@@ -428,18 +505,30 @@ export class GameScene extends Phaser.Scene {
       outlinedRect(g, { x: r.x, y: r.y + r.h * 0.35, w: r.w, h: r.h * 0.65 }, PALETTE.outline, r.w * 0.3);
       m.add(g);
     }
-    m.add(makeText(this, r.x + r.w / 2, r.y + r.h * 0.12, Math.max(40, r.w * 1.1), glyph).setColor(`#${tint.toString(16).padStart(6, '0')}`));
     this.markerLayer.add(m);
+    // Glyph from the pool (no new Text/canvas texture mid-game); pool exhausted → shadow only.
+    const text = this.glyphPools.get(kind)?.acquire();
+    if (text) {
+      text.setPosition(r.x + r.w / 2, r.y + r.h * 0.12).setScale(Math.max(40, r.w * 1.1) / GLYPH_PX).setVisible(true);
+      this.markerLayer.bringToTop(text);
+      this.markerGlyphs.set(id, { kind, text });
+    }
     this.markers.set(id, m);
-    this.tweens.add({ targets: m, alpha: 0.45, duration: 350, yoyo: true, repeat: -1 });
+    motionTween(this, { targets: text ? [m, text] : [m], alpha: 0.45, duration: 350, yoyo: true, repeat: -1 });
   }
 
   private removeMarker(id: number): void {
     const m = this.markers.get(id);
     if (!m) return;
-    this.tweens.killTweensOf(m);
+    const g = this.markerGlyphs.get(id);
+    this.tweens.killTweensOf(g ? [m, g.text] : [m]);
     m.destroy();
     this.markers.delete(id);
+    if (g) {
+      g.text.setVisible(false).setAlpha(1);
+      this.glyphPools.get(g.kind)?.release(g.text);
+      this.markerGlyphs.delete(id);
+    }
   }
 
   private clearMarkers(): void {
@@ -461,7 +550,7 @@ export class GameScene extends Phaser.Scene {
         ? containImage(this, key, { x: r.x + r.w * 0.1, y: r.y, w: r.w * 0.8, h: r.h * 0.75 })
         : this.add.rectangle(r.x + r.w / 2, r.y + r.h / 2, r.w, r.h, 0xffffff, 0.7);
     this.flashFx.add(fx);
-    this.tweens.add({
+    motionTween(this, {
       targets: fx,
       alpha: 0,
       duration: 450,
@@ -473,38 +562,51 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Highlight the best urinals for a moment, then go to the next level. */
-  private showResult(best: number[]): void {
+  private reactFx(reaction: ReturnType<typeof heroReaction>, index: number): void {
+    const r = this.rects[index];
+    if (r) this.reactionFx.playHero(reaction, r);
+  }
+
+  private advanceResult(): void {
+    this.resultTimer = null;
+    this.dispatch({ type: 'nextLevel' });
+  }
+
+  private showResult(best: number[], kind: ResultKind): void {
+    this.resultKind = kind;
+    this.resultAt = this.time.now;
     this.highlights.clear();
     this.highlights.lineStyle(14, PALETTE.best, 1);
     for (const i of best) {
       const r = this.rects[i];
       if (r) this.highlights.strokeRoundedRect(r.x - 12, r.y - 12, r.w + 24, r.h + 24, 16);
     }
-    this.time.delayedCall(RESULT_SHOW_MS, () => this.dispatch({ type: 'nextLevel' }));
+    this.resultTimer = this.time.delayedCall(RESULT_SHOW_MS, () => this.advanceResult());
   }
 
   private say(msg: string, color: string): void {
     this.tweens.killTweensOf(this.message);
     this.message.setText(msg).setColor(color).setAlpha(1);
-    this.tweens.add({ targets: this.message, alpha: 0, delay: 700, duration: 400 });
+    motionTween(this, { targets: this.message, alpha: 0, delay: 700, duration: 400, keepUntilEnd: true });
   }
 
   private floatText(r: Rect | undefined, msg: string): void {
     const x = r ? r.x + r.w / 2 : this.scale.width / 2;
     const y = r ? r.y - 40 : this.scale.height / 2;
     const t = makeText(this, x, y, 64, msg).setColor(PALETTE.textBad);
-    this.tweens.add({
+    motionTween(this, {
       targets: t,
       y: y - 140,
       alpha: 0,
       duration: 900,
+      keepUntilEnd: true,
       onComplete: () => t.destroy(),
     });
   }
 
   private flashTimer(): void {
     this.timerText.setColor(PALETTE.textBad);
-    this.tweens.add({ targets: this.timerText, scale: 1.25, duration: 120, yoyo: true });
+    motionTween(this, { targets: this.timerText, scale: 1.25, duration: 120, yoyo: true });
     this.time.delayedCall(400, () => this.timerText.setColor(PALETTE.text));
   }
 
