@@ -6,12 +6,14 @@ export interface Settings {
   /** 0-100. */
   musicVolume: number;
   animationsDisabled: boolean;
+  /** Set once the tutorial was finished or its skip confirmed. */
+  tutorialSeen: boolean;
 }
 
 const DEFAULT_VOLUME = 70;
 
 export function defaultSettings(reducedMotion: boolean): Settings {
-  return { musicVolume: DEFAULT_VOLUME, animationsDisabled: reducedMotion };
+  return { musicVolume: DEFAULT_VOLUME, animationsDisabled: reducedMotion, tutorialSeen: false };
 }
 
 function volume(v: unknown): number {
@@ -27,6 +29,7 @@ export function coerceSettings(raw: unknown, reducedMotion: boolean): Settings {
   return {
     musicVolume: 'musicVolume' in o ? volume(o.musicVolume) : d.musicVolume,
     animationsDisabled: typeof o.animationsDisabled === 'boolean' ? o.animationsDisabled : d.animationsDisabled,
+    tutorialSeen: o.tutorialSeen === true,
   };
 }
 
