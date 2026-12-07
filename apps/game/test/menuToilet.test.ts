@@ -82,4 +82,26 @@ describe('menuToilet', () => {
     expect(nextMenuDelayMs(1)).toBe(4000);
     expect(nextMenuDelayMs(0.5)).toBe(3000);
   });
+
+  it('never stalls and mops only free clean slots', () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      const toilet = createMenuToilet(seed);
+      const length = toilet.board.length;
+      let nulls = 0;
+      for (let i = 0; i < 300; i++) {
+        const before = toilet.board;
+        const change = toilet.step();
+        if (!change) {
+          nulls++;
+          expect(nulls).toBeLessThanOrEqual(3);
+          continue;
+        }
+        nulls = 0;
+        expect(change.board).toHaveLength(length);
+        if (change.kind === 'mop') {
+          expect(before[change.index]).toEqual({ floor: 'clean', occupant: null });
+        }
+      }
+    }
+  });
 });

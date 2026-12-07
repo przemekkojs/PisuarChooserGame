@@ -1,5 +1,5 @@
 import { applyEvent, createRng, generateBoard, levelParams, startDifficultyLevel } from '@pisuar/core';
-import type { Board, DynamicKind, ScheduledEvent } from '@pisuar/core';
+import type { Board, DynamicKind, Rng, ScheduledEvent } from '@pisuar/core';
 
 /** A single change the menu toilet went through; `board` is the new state. */
 export interface MenuChange {
@@ -43,28 +43,39 @@ function occupancy(board: Board): number {
   return people / board.length;
 }
 
-function pickKind(board: Board, roll: number): DynamicKind {
+/** Kinds in the order they should be tried: the forced one first, else a weighted draw without replacement. */
+function kindOrder(board: Board, rng: Rng): DynamicKind[] {
   const occ = occupancy(board);
-  if (occ < LOW_OCCUPANCY) return 'arrive';
-  if (occ > HIGH_OCCUPANCY) return 'leave';
-  const kinds = Object.keys(WEIGHTS) as DynamicKind[];
-  let left = roll * kinds.reduce((sum, k) => sum + WEIGHTS[k], 0);
-  for (const k of kinds) {
-    left -= WEIGHTS[k];
-    if (left < 0) return k;
+  const all = Object.keys(WEIGHTS) as DynamicKind[];
+  const order: DynamicKind[] = [];
+  if (occ < LOW_OCCUPANCY) order.push('arrive');
+  else if (occ > HIGH_OCCUPANCY) order.push('leave');
+  const rest = all.filter((k) => !order.includes(k));
+  while (rest.length > 0) {
+    let left = rng.next() * rest.reduce((sum, k) => sum + WEIGHTS[k], 0);
+    let at = rest.length - 1;
+    for (let i = 0; i < rest.length; i++) {
+      left -= WEIGHTS[rest[i]!];
+      if (left < 0) {
+        at = i;
+        break;
+      }
+    }
+    order.push(rest.splice(at, 1)[0]!);
   }
-  return 'arrive';
+  return order;
 }
+
+/** Upper bound of applyEvent attempts per step (a failed attempt may be retried on another target/kind). */
+const MAX_ATTEMPTS = 6;
 
 /**
  * Deterministic toilet for the start menu backdrop. Starts from a 'hard' board.
- * `size` is a request only: levelParams yields a fixed slot count for that
- * level (10 for 'hard'), and the generator cannot be fitted to another length
- * without breaking pairs/validity, so the board keeps its own length and the
- * scene must read `board.length`.
+ * levelParams yields a fixed slot count for that level (10 for 'hard') and the
+ * generator cannot be fitted to another length without breaking pairs/validity,
+ * so the board keeps its own length and the scene must read `board.length`.
  */
-export function createMenuToilet(seed: number, size = 8): MenuToilet {
-  void size; // see above: the params' own slot count wins
+export function createMenuToilet(seed: number): MenuToilet {
   const rng = createRng(seed);
   const level = startDifficultyLevel('hard');
   let board = generateBoard(levelParams(level), rng);
@@ -74,15 +85,21 @@ export function createMenuToilet(seed: number, size = 8): MenuToilet {
       return board;
     },
     step() {
-      const kind = pickKind(board, rng.next());
-      const pool = targets(board, kind);
-      if (pool.length === 0) return null;
-      const index = pool[rng.int(0, pool.length - 1)]!;
-      const ev: ScheduledEvent = { id: nextId++, kind, index, telegraphAtMs: 0, applyAtMs: 0, telegraphed: true };
-      const next = applyEvent(board, ev, rng, level);
-      if (!next) return null;
-      board = next;
-      return { kind, index, board };
+      let attempts = 0;
+      for (const kind of kindOrder(board, rng)) {
+        const pool = targets(board, kind);
+        while (pool.length > 0 && attempts < MAX_ATTEMPTS) {
+          attempts++;
+          const index = pool.splice(rng.int(0, pool.length - 1), 1)[0]!;
+          const ev: ScheduledEvent = { id: nextId++, kind, index, telegraphAtMs: 0, applyAtMs: 0, telegraphed: true };
+          const next = applyEvent(board, ev, rng, level);
+          if (next) {
+            board = next;
+            return { kind, index, board };
+          }
+        }
+      }
+      return null;
     },
   };
 }
