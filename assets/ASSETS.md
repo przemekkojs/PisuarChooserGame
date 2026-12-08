@@ -91,20 +91,29 @@ Postacie na planszy to wycinanki (`CharacterRig`): cztery obrazy w jednym konten
 
 ## Dźwięki
 
-Wszystkie obecne pliki: WAV 16-bit PCM mono 22050 Hz, 0,2 s **ciszy** (placeholdery). Docelowo krótkie efekty (nie muzyka), głośność wyrównana.
+Wszystkie obecne pliki to **cisza** (WAV 16-bit mono 8000 Hz) o docelowej długości. Prawdziwy plik zachowuje **klucz, nazwę i (w przybliżeniu) długość**; kod się nie zmienia. Źródło prawdy: `apps/game/src/soundCatalog.ts`.
+Kanały: `music` (suwak „Muzyka”), `game` i `ui` (suwak „Efekty”).
 
-| Klucz | Plik | Zdarzenie | Pożądany charakter / długość |
-|---|---|---|---|
-| `door_open` | `audio/door_open.wav` | Otwarcie drzwi (tap na zamknięte drzwi) | Skrzypnięcie/„whoosh”, ok. 0,25–0,4 s |
-| `pick_good` | `audio/pick_good.wav` | Wybór najlepszego pisuaru | Radosny „ding”, 0,3–0,6 s |
-| `pick_bad` | `audio/pick_bad.wav` | Wybór gorszego pisuaru | Smutny/komiczny „bzzt”, 0,3–0,6 s |
-| `pick_occupied` | `audio/pick_occupied.wav` | Tap w zajęty pisuar (kara czasowa) | Zaskoczone „ups”/głuchy łomot, ok. 0,3 s |
-| `timeout` | `audio/timeout.wav` | Koniec czasu — bohater się zsikał | Komiczne chlupnięcie/opadający dźwięk, 0,6–1,2 s |
-| `perk` | `audio/perk.wav` | Zakup perka (pominięcie / kontynuacja) | Monety „kasa”, ok. 0,3–0,5 s |
-| `tick` | `audio/tick.wav` | Tykanie zegara (na razie nieużywane w grze) | Bardzo krótki „tik”, ok. 0,05–0,1 s |
-| `music_loop` | `audio/music_loop.wav` | Muzyka w tle, zapętlona (głośność z ustawień, 0–100) | Docelowo kilkadziesiąt sekund, bezszwowa pętla; teraz 2 s ciszy |
+| Klucz | Plik | Kanał | Zdarzenie | Długość |
+|---|---|---|---|---|
+| `music_menu` | `audio/music_menu.wav` | music | Muzyka menu i samouczka (pętla, bezszwowa) | 30 s |
+| `music_game` | `audio/music_game.wav` | music | Muzyka rozgrywki (pętla) | 30 s |
+| `music_peed` | `audio/music_peed.wav` | music | Muzyka po zsikaniu (pętla) | 30 s |
+| `relief_1`, `relief_2`, `relief_3` | `audio/relief_1_*.wav` | game | Dobry wybór (losowy z 3) | ≤ 1 s |
+| `displeasure_1`, `displeasure_2`, `displeasure_3` | `audio/displeasure_1_*.wav` | game | Zły wybór (losowy z 3) | ≈ 1 s |
+| `creak_1`, `creak_2`, `creak_3` | `audio/creak_1_*.wav` | game | Otwarcie drzwi (losowy z 3) | ≈ 1 s |
+| `peed_sting` | `audio/peed_sting.wav` | game | Zsikanie się: klip niezadowolenia | ≈ 2 s |
+| `heart_slow` | `audio/heart_slow.wav` | game | Czas < 5 s: pętla bicia serca | 3 s |
+| `heart_fast` | `audio/heart_fast.wav` | game | Czas < 3 s: szybkie serce (pętla) | 5 s |
+| `pop` | `audio/pop.wav` | ui | Zmiana ekranu / kontrolka bez koloru | ≈ 0,5 s |
+| `btn_green` | `audio/btn_green.wav` | ui | Zielony przycisk | krótki |
+| `btn_yellow` | `audio/btn_yellow.wav` | ui | Żółty przycisk | krótki |
+| `btn_red` | `audio/btn_red.wav` | ui | Czerwony przycisk | krótki |
+| `pick_occupied` | `audio/pick_occupied.wav` | game | Tap w zajęty pisuar | ≈ 0,3 s |
+| `perk` | `audio/perk.wav` | game | Zakup perka | ≈ 0,3 s |
+| `tick` | `audio/tick.wav` | game | Tykanie (nieużywane) | ≈ 0,1 s |
 
-Dźwięki odtwarza `playSound` (`apps/game/src/audio.ts`); błędy są ignorowane, a flaga `muted` domyślnie wynosi `false` (brak UI ustawień).
+Silnik: `apps/game/src/audioEngine.ts` (crossfade pętli i motywów, wygaszanie, pauza).
 
 ## Jak podmienić asset
 1. Zachowaj **klucz** i **nazwę pliku** (np. `apps/game/public/assets/urinal.svg`), proporcje i rozmiar bazowy z tabeli — kod dopasowuje obraz do pola, ale proporcje sprite'ów (`urinal`, `person_late`, `cleaner`, `hero*`) są zachowywane. Części rigów muszą mieć `viewBox` równy rozmiarom z `RIGS`.

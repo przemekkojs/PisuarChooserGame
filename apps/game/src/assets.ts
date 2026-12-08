@@ -1,5 +1,6 @@
 import { PART_NAMES, RIGS, RIG_KINDS, partTextureKey } from './scene/rigData';
 import type { PartName, RigKind } from './scene/rigData';
+import { SOUNDS } from './soundCatalog';
 
 /** Phaser-free: the ONLY source of asset paths (relative, Vite base './'). */
 export interface AssetManifest {
@@ -54,14 +55,5 @@ export const ASSET_MANIFEST: AssetManifest = {
     hero_wet: 'assets/hero_wet.svg',
     ...rigPartEntries((key) => `assets/${key}.svg`),
   },
-  sounds: {
-    door_open: 'audio/door_open.wav',
-    pick_good: 'audio/pick_good.wav',
-    pick_bad: 'audio/pick_bad.wav',
-    pick_occupied: 'audio/pick_occupied.wav',
-    timeout: 'audio/timeout.wav',
-    perk: 'audio/perk.wav',
-    tick: 'audio/tick.wav',
-    music_loop: 'audio/music_loop.wav',
-  },
+  sounds: Object.fromEntries(SOUNDS.map((x) => [x.key, `audio/${x.key}.wav`])),
 };

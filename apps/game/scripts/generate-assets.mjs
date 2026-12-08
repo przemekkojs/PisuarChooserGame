@@ -8,9 +8,17 @@ import { resolve } from 'node:path';
 const pub = fileURLToPath(new URL('../public/', import.meta.url));
 mkdirSync(resolve(pub, 'audio'), { recursive: true });
 
-// Silence of `seconds` (default 0.2 s): 16-bit PCM mono 22050 Hz.
-function wav(seconds = 0.2) {
-  const rate = 22050;
+// Own copy of key -> seconds (the .mjs cannot import the TS catalogue); test/assets.test.ts checks it matches.
+const LENGTHS = {
+  music_menu: 30, music_game: 30, music_peed: 30,
+  relief_1: 1, relief_2: 1, relief_3: 1, displeasure_1: 1, displeasure_2: 1, displeasure_3: 1,
+  creak_1: 1, creak_2: 1, creak_3: 1, peed_sting: 2, heart_slow: 3, heart_fast: 5,
+  pop: 0.5, btn_green: 0.3, btn_yellow: 0.3, btn_red: 0.3, pick_occupied: 0.3, perk: 0.3, tick: 0.1,
+};
+
+// Silence of `seconds`: 16-bit PCM mono 8000 Hz (small files; the real sounds replace them).
+function wav(seconds) {
+  const rate = 8000;
   const samples = Math.round(rate * seconds);
   const dataLen = samples * 2;
   const b = Buffer.alloc(44 + dataLen);
@@ -20,9 +28,7 @@ function wav(seconds = 0.2) {
   b.write('data', 36, 'ascii'); b.writeUInt32LE(dataLen, 40);
   return b;
 }
-for (const k of ['door_open', 'pick_good', 'pick_bad', 'pick_occupied', 'timeout', 'perk', 'tick']) {
-  writeFileSync(resolve(pub, 'audio', `${k}.wav`), wav());
+for (const [k, seconds] of Object.entries(LENGTHS)) {
+  writeFileSync(resolve(pub, 'audio', `${k}.wav`), wav(seconds));
 }
-// Placeholder looping music: 2 s of silence (the real track replaces the file).
-writeFileSync(resolve(pub, 'audio', 'music_loop.wav'), wav(2));
 console.log('assets generated');

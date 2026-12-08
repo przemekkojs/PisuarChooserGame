@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import type { OccupantKind } from '@pisuar/core';
 import { ASSET_MANIFEST, IMAGE_SIZES } from '../src/assets';
+import { SOUNDS } from '../src/soundCatalog';
 import { occupantColor, occupantLabel } from '../src/scene/placeholders';
 import { PART_NAMES, RIGS, RIG_KINDS, partTextureKey } from '../src/scene/rigData';
 
@@ -20,9 +21,7 @@ describe('asset manifest', () => {
         'person_late', 'shadow', 'urinal', 'urinal_oos', ...PART_KEYS,
       ].sort(),
     );
-    expect(Object.keys(ASSET_MANIFEST.sounds).sort()).toEqual(
-      ['door_open', 'music_loop', 'perk', 'pick_bad', 'pick_good', 'pick_occupied', 'tick', 'timeout'],
-    );
+    expect(Object.keys(ASSET_MANIFEST.sounds).sort()).toEqual(SOUNDS.map((x) => x.key).sort());
   });
 
   it('uses relative paths only', () => {
@@ -88,6 +87,10 @@ describe('asset manifest', () => {
       const dataLen = b.readUInt32LE(40);
       expect(dataLen).toBeGreaterThan(0);
       expect(b.length).toBe(44 + dataLen);
+      const rate = b.readUInt32LE(24);
+      const samples = dataLen / 2;
+      const seconds = SOUNDS.find((x) => x.key === key)!.seconds;
+      expect(Math.abs(samples - rate * seconds)).toBeLessThanOrEqual(1);
     });
   }
 
