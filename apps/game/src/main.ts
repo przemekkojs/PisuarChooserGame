@@ -7,6 +7,8 @@ import { createStorage } from './storage';
 import { initLanguage } from './i18n';
 import { perfEnabled } from './perfStats';
 import { createSettingsStore, installSettings } from './settings';
+import { audio } from './audioEngine';
+import { createPhaserHost, gameTicker } from './phaserHost';
 import { GameScene } from './scene/GameScene';
 import { PreloadScene } from './scene/PreloadScene';
 import { TutorialScene } from './scene/TutorialScene';
@@ -44,6 +46,13 @@ async function boot(): Promise<void> {
     backgroundColor: '#0b0d12',
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   });
+
+  audio.setHost(createPhaserHost(phaser));
+  audio.attach(gameTicker(phaser));
+  const applyVolumes = (st: Readonly<{ musicVolume: number; sfxVolume: number }>): void =>
+    audio.setVolumes({ music: st.musicVolume, sfx: st.sfxVolume });
+  applyVolumes(settings.get());
+  settings.subscribe(applyVolumes);
 
   const data: StartSceneData = { session };
   phaser.scene.add('GameScene', GameScene, false);
