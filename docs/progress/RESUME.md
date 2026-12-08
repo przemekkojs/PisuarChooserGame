@@ -47,3 +47,6 @@
 
 ## Otwarte decyzje
 - Identyfikator aplikacji `com.pisuar.chooser` — placeholder, do potwierdzenia przed pierwszym wysłaniem do Google Play (później niezmienny).
+
+## Dźwięk (2026-12-08)
+Silnik audio (`apps/game/src/audioEngine.ts`): kanały muzyka/gra/interfejs, crossfade motywów i pętli, serce < 5 s / < 3 s, pauza wycisza, drugi suwak „Efekty”. Pliki w `public/audio` to **cisza** o docelowych długościach (1,8 MB); katalog dla sound designera: `assets/ASSETS.md` (źródło: `src/soundCatalog.ts`). Czeka na prawdziwe nagrania i test na telefonie (miks `pop` + kolor przy poziomie, czasy fade'ów w `audioEngine.ts`).

@@ -50,3 +50,16 @@ export const CUE_KEYS: Record<Cue, readonly string[]> = {
 
 export type LoopCue = 'heartSlow' | 'heartFast';
 export const LOOP_KEYS: Record<LoopCue, string> = { heartSlow: 'heart_slow', heartFast: 'heart_fast' };
+
+/** One-shot sound of a core event (null: the event makes no sound of its own). */
+export function cueForEvent(type: string): Cue | null {
+  switch (type) {
+    case 'DoorOpening': return 'creak';
+    case 'PickedBest': return 'relief';
+    case 'PickedWorse': return 'displeasure';
+    case 'PickedOccupied': return 'pickOccupied';
+    case 'TimedOut': return 'peedSting';
+    case 'PerkBought': return 'perk';
+    default: return null;
+  }
+}

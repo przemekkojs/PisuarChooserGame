@@ -7,7 +7,9 @@ import { actualLoss, formatTime, hudModel } from './format';
 import { TopBar } from './TopBar';
 import { BAR_DEPTH, BAR_H, LEFT_SLOT, insideBar } from './topBarLayout';
 import { skipInfo } from './perkInfo';
-import { playSound } from '../audio';
+import { audio } from '../audioEngine';
+import { heartState } from '../heart';
+import { cueForEvent } from '../soundCatalog';
 import { backAction } from '../backAction';
 import { onAppHidden, onBackButton } from '../lifecycle';
 import {
@@ -189,13 +191,23 @@ export class GameScene extends Phaser.Scene {
     outlinedRect(this.pauseBg, PAUSE_RECT, PALETTE.button);
     this.pauseText = makeText(this, PAUSE_RECT.x + PAUSE_RECT.w / 2, PAUSE_RECT.y + PAUSE_RECT.h / 2, 56, 'II').setDepth(BAR_DEPTH);
     this.pause = new PauseOverlay(this, {
-      onResume: () => this.dispatch({ type: 'resume' }),
-      onEndRun: () => this.dispatch({ type: 'endRun' }),
+      onResume: () => {
+        audio.playCue('btnGreen');
+        this.dispatch({ type: 'resume' });
+      },
+      onEndRun: () => {
+        audio.playCue('btnRed');
+        this.dispatch({ type: 'endRun' });
+      },
     });
 
     this.summary = new SummaryOverlay(this, {
-      onContinue: () => this.dispatch({ type: 'buyPerk', perk: 'continue' }),
+      onContinue: () => {
+        audio.playCue('btnYellow');
+        this.dispatch({ type: 'buyPerk', perk: 'continue' });
+      },
       onOk: () => {
+        audio.playCue('btnGreen');
         this.dispatch({ type: 'acknowledgeSummary' });
         this.toStart();
       },
@@ -209,7 +221,10 @@ export class GameScene extends Phaser.Scene {
     const offHidden = onAppHidden(() => this.toStart());
     const offBack = onBackButton(() => this.onBack());
     if (perfEnabled(import.meta.env.MODE, window.location.search)) this.perf = new PerfOverlay(this);
+    audio.setTheme('game');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      audio.setHeart('none');
+      audio.setPaused(false);
       offHidden();
       offBack();
       this.perf?.destroy();
@@ -226,6 +241,7 @@ export class GameScene extends Phaser.Scene {
     // `tick` is a no-op outside PLAYING; the state is read once per frame.
     const events = this.run.dispatch({ type: 'tick', dtMs: Math.min(delta, MAX_TICK_MS) });
     const s = this.run.state;
+    audio.setHeart(heartState(s.timeLeftMs, s.phase, s.paused));
     if (events.length > 0) this.afterEvents(s, events);
     else if (s.phase === 'PLAYING') this.refreshHud(s);
   }
@@ -316,23 +332,23 @@ export class GameScene extends Phaser.Scene {
 
   private handle(s: Readonly<GameState>, events: GameEvent[]): void {
     for (const ev of events) {
+      const cue = cueForEvent(ev.type);
+      if (cue) audio.playCue(cue);
       switch (ev.type) {
         case 'LevelStarted':
+          audio.setTheme('game');
           this.syncFromState(s);
           break;
         case 'DoorOpening':
-          playSound(this, 'door_open');
           this.openDoorAnim();
           break;
         case 'PickedBest':
-          playSound(this, 'pick_good');
           this.clearMarkers();
           this.showGoodBanner(ev.index);
           this.reactFx(heroReaction('best', null), ev.index);
           this.showResult(ev.best, 'best');
           break;
         case 'PickedWorse':
-          playSound(this, 'pick_bad');
           this.clearMarkers();
           {
             const lost = actualLoss(this.balanceBefore, s.balance);
@@ -342,7 +358,6 @@ export class GameScene extends Phaser.Scene {
           this.showResult(ev.best, 'worse');
           break;
         case 'PickedOccupied':
-          playSound(this, 'pick_occupied');
           cameraShake(this, 200, 0.012);
           this.floatText(this.rects[ev.index], `−${formatTime(ev.penaltyMs)} s`);
           if (this.rects[ev.index]) {
@@ -355,7 +370,8 @@ export class GameScene extends Phaser.Scene {
           this.flashTimer();
           break;
         case 'TimedOut':
-          playSound(this, 'timeout');
+          audio.setTheme('peed');
+          audio.setHeart('none');
           this.message.setAlpha(0);
           this.clearMarkers();
           this.showOverlay(this.summary, s);
@@ -372,21 +388,26 @@ export class GameScene extends Phaser.Scene {
           this.removeMarker(ev.id);
           break;
         case 'Paused':
+          audio.setPaused(true);
+          audio.playCue('pop');
           this.setBoardVisible(false);
           this.showOverlay(this.pause, s);
           break;
         case 'Resumed':
+          audio.setPaused(false);
+          audio.playCue('pop');
           this.pause.hide();
           this.setBoardVisible(s.phase !== 'DOOR_CLOSED');
           break;
         case 'RunEnded':
+          audio.setTheme('menu');
+          audio.setHeart('none');
           this.pause.hide();
           this.message.setAlpha(0);
           this.clearMarkers();
           this.showOverlay(this.summary, s);
           break;
         case 'PerkBought':
-          playSound(this, 'perk');
           this.say(`−${ev.price}`, PALETTE.textDim);
           break;
         case 'NewRecord':
