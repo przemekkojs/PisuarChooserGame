@@ -7,8 +7,11 @@ import { createStorage } from './storage';
 import { initLanguage } from './i18n';
 import { perfEnabled } from './perfStats';
 import { createSettingsStore, installSettings } from './settings';
+import { audio } from './audioEngine';
+import { createPhaserHost, gameTicker } from './phaserHost';
 import { GameScene } from './scene/GameScene';
 import { PreloadScene } from './scene/PreloadScene';
+import { TutorialScene } from './scene/TutorialScene';
 import { StartScene, type StartSceneData } from './scene/StartScene';
 
 /**
@@ -44,9 +47,17 @@ async function boot(): Promise<void> {
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   });
 
+  audio.setHost(createPhaserHost(phaser));
+  audio.attach(gameTicker(phaser));
+  const applyVolumes = (st: Readonly<{ musicVolume: number; sfxVolume: number }>): void =>
+    audio.setVolumes({ music: st.musicVolume, sfx: st.sfxVolume });
+  applyVolumes(settings.get());
+  settings.subscribe(applyVolumes);
+
   const data: StartSceneData = { session };
   phaser.scene.add('GameScene', GameScene, false);
   phaser.scene.add('StartScene', StartScene, false);
+  phaser.scene.add('TutorialScene', TutorialScene, false);
   phaser.scene.add('PreloadScene', PreloadScene, true, data);
 }
 

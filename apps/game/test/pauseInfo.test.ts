@@ -12,13 +12,12 @@ function state(d: Difficulty) {
 }
 
 describe('pauseLines', () => {
-  it('lists difficulty (Polish), level, points, record, time left and perk uses', () => {
+  it('lists difficulty (Polish), time left and perk uses only', () => {
     const s = state('medium');
     const lines = pauseLines(s);
     expect(lines).toContain('Trudność: Średni');
-    expect(lines).toContain('Poziom: 4');
-    expect(lines).toContain('Punkty: 42');
-    expect(lines).toContain(`Rekord: ${s.record}`);
+    expect(lines).toHaveLength(4);
+    expect(lines.some((l) => /Poziom|Punkty|Rekord/.test(l))).toBe(false);
     expect(lines.some((l) => l.startsWith('Pozostały czas: ') && l.endsWith(' s'))).toBe(true);
     expect(lines).toContain('Pominięcia: 2');
     expect(lines).toContain('Kontynuacje: 1');
@@ -40,9 +39,7 @@ describe('pauseLines in English', () => {
     const s = state('hard');
     const lines = pauseLines(s);
     expect(lines).toContain('Difficulty: Hard');
-    expect(lines).toContain('Level: 4');
-    expect(lines).toContain('Points: 42');
-    expect(lines).toContain(`Record: ${s.record}`);
+    expect(lines).toHaveLength(4);
     expect(lines.some((l) => l.startsWith('Time left: ') && l.endsWith(' s'))).toBe(true);
     expect(lines).toContain('Skips: 2');
     expect(lines).toContain('Continues: 1');

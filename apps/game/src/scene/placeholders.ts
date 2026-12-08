@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import type { OccupantKind, Slot } from '@pisuar/core';
-import type { Rect } from './layout';
+import { floorStripH, type Rect } from './layout';
 
 /** The single placeholder palette (cartoon style: flat fills + thick outlines). */
 export const PALETTE = {
@@ -95,20 +95,6 @@ export function occupantColor(kind: OccupantKind): number {
   }
 }
 
-/** Texture key of an occupant kind, or '' when it has none (`gap` is drawn from shapes). */
-export function occupantTextureKey(kind: OccupantKind): string {
-  switch (kind) {
-    case 'plain': return 'person';
-    case 'smelly': return 'person_smelly';
-    case 'parent': return 'person_parent';
-    case 'child': return 'person_child';
-    case 'shy': return 'person_shy';
-    case 'splasher': return 'person_splasher';
-    case 'outOfOrder': return 'urinal_oos';
-    case 'gap': return '';
-  }
-}
-
 /** The 'forbidden' glyph of a gap slot: a trap-coloured ring with a slash. */
 export function drawForbidden(g: Phaser.GameObjects.Graphics, cx: number, cy: number, radius: number): void {
   g.lineStyle(Math.max(OUTLINE_PX, radius * 0.28), PALETTE.trap, 1);
@@ -122,7 +108,7 @@ export function drawForbidden(g: Phaser.GameObjects.Graphics, cx: number, cy: nu
  * scene adds the text marker).
  */
 export function drawSlot(g: Phaser.GameObjects.Graphics, r: Rect, slot: Slot): void {
-  const floorH = Math.max(24, r.h * 0.12);
+  const floorH = floorStripH(r);
   const floorFill = PALETTE.floor[slot.floor];
   outlinedRect(g, { x: r.x - 4, y: r.y + r.h, w: r.w + 8, h: floorH }, floorFill, 6);
   outlinedRect(g, { x: r.x, y: r.y + r.h * 0.35, w: r.w, h: r.h * 0.65 }, PALETTE.urinal, r.w * 0.3);

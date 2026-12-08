@@ -4,7 +4,11 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import type { OccupantKind } from '@pisuar/core';
 import { ASSET_MANIFEST, IMAGE_SIZES } from '../src/assets';
+import { SOUNDS } from '../src/soundCatalog';
 import { occupantColor, occupantLabel } from '../src/scene/placeholders';
+import { PART_NAMES, RIGS, RIG_KINDS, partTextureKey } from '../src/scene/rigData';
+
+const PART_KEYS = RIG_KINDS.flatMap((k) => ['body', 'head', 'arm'].map((p) => `${k}_${p}`));
 
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 const assetsMd = readFileSync(fileURLToPath(new URL('../../../assets/ASSETS.md', import.meta.url)), 'utf8');
@@ -13,13 +17,11 @@ describe('asset manifest', () => {
   it('has all required keys', () => {
     expect(Object.keys(ASSET_MANIFEST.images).sort()).toEqual(
       [
-        'bg_floor', 'bg_wall', 'cleaner', 'door', 'floor_pee', 'floor_wet', 'hand', 'hero', 'hero_wet', 'person',
-        'person_child', 'person_late', 'person_parent', 'person_shy', 'person_smelly', 'person_splasher', 'shadow', 'urinal', 'urinal_oos',
-      ],
+        'bg_floor', 'bg_wall', 'cleaner', 'door', 'floor_pee', 'floor_wet', 'hand', 'hero', 'hero_wet',
+        'person_late', 'shadow', 'urinal', 'urinal_oos', ...PART_KEYS,
+      ].sort(),
     );
-    expect(Object.keys(ASSET_MANIFEST.sounds).sort()).toEqual(
-      ['door_open', 'music_loop', 'perk', 'pick_bad', 'pick_good', 'pick_occupied', 'tick', 'timeout'],
-    );
+    expect(Object.keys(ASSET_MANIFEST.sounds).sort()).toEqual(SOUNDS.map((x) => x.key).sort());
   });
 
   it('uses relative paths only', () => {
@@ -47,11 +49,26 @@ describe('asset manifest', () => {
   for (const [key, path] of Object.entries(ASSET_MANIFEST.images)) {
     it(`IMAGE_SIZES for ${key} matches the SVG viewBox`, () => {
       const text = readFileSync(resolve(publicDir, path), 'utf8');
-      const vb = /viewBox="0 0 (\d+) (\d+)"/.exec(text);
+      const vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(text);
       expect(vb).not.toBeNull();
-      expect(IMAGE_SIZES[key]).toEqual({ w: Number(vb![1]), h: Number(vb![2]) });
+      // Child parts are scaled 0.55, so sizes may be fractional (60.5) with float noise from RIGS.
+      expect(IMAGE_SIZES[key]).toBeDefined();
+      expect(IMAGE_SIZES[key]!.w).toBeCloseTo(Number(vb![1]), 6);
+      expect(IMAGE_SIZES[key]!.h).toBeCloseTo(Number(vb![2]), 6);
     });
   }
+
+  it('has a texture for every rig part, sized from RIGS', () => {
+    for (const kind of RIG_KINDS) {
+      for (const part of PART_NAMES) {
+        if (part === 'armR') continue; // shares the arm texture with armL (mirrored)
+        const key = partTextureKey(kind, part);
+        expect(ASSET_MANIFEST.images[key], key).toBe(`assets/${key}.svg`);
+        const { w, h } = RIGS[kind].parts[part];
+        expect(IMAGE_SIZES[key], key).toEqual({ w, h });
+      }
+    }
+  });
 
   it('has a 1920x1080 wall and a 1920x380 floor', () => {
     expect(IMAGE_SIZES.bg_wall).toEqual({ w: 1920, h: 1080 });
@@ -70,6 +87,10 @@ describe('asset manifest', () => {
       const dataLen = b.readUInt32LE(40);
       expect(dataLen).toBeGreaterThan(0);
       expect(b.length).toBe(44 + dataLen);
+      const rate = b.readUInt32LE(24);
+      const samples = dataLen / 2;
+      const seconds = SOUNDS.find((x) => x.key === key)!.seconds;
+      expect(Math.abs(samples - rate * seconds)).toBeLessThanOrEqual(1);
     });
   }
 

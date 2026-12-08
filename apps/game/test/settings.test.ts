@@ -22,8 +22,8 @@ function memoryBackend(initial: Record<string, string> = {}): StorageBackend & {
 
 describe('defaults and coerce', () => {
   it('defaults to volume 70 and the reduced-motion preference', () => {
-    expect(defaultSettings(false)).toEqual({ musicVolume: 70, animationsDisabled: false });
-    expect(defaultSettings(true)).toEqual({ musicVolume: 70, animationsDisabled: true });
+    expect(defaultSettings(false)).toEqual({ musicVolume: 70, sfxVolume: 70, animationsDisabled: false, tutorialSeen: false });
+    expect(defaultSettings(true)).toEqual({ musicVolume: 70, sfxVolume: 70, animationsDisabled: true, tutorialSeen: false });
   });
 
   it.each([null, 'abc', 42, [], undefined])('garbage %j -> defaults', (raw) => {
@@ -55,7 +55,7 @@ describe('settings store', () => {
     const b = memoryBackend({ [SETTINGS_KEY]: JSON.stringify({ musicVolume: 20, animationsDisabled: true }) });
     const s = createSettingsStore(b, false);
     await s.load();
-    expect(s.get()).toEqual({ musicVolume: 20, animationsDisabled: true });
+    expect(s.get()).toEqual({ musicVolume: 20, sfxVolume: 70, animationsDisabled: true, tutorialSeen: false });
   });
 
   it('survives corrupted JSON', async () => {
@@ -72,7 +72,7 @@ describe('settings store', () => {
     const off = s.subscribe((x) => seen.push(x.musicVolume));
     await s.update({ musicVolume: 20 });
     expect(seen).toEqual([20]);
-    expect(JSON.parse(b.data[SETTINGS_KEY]!)).toEqual({ musicVolume: 20, animationsDisabled: false });
+    expect(JSON.parse(b.data[SETTINGS_KEY]!)).toEqual({ musicVolume: 20, sfxVolume: 70, animationsDisabled: false, tutorialSeen: false });
     off();
     await s.update({ musicVolume: 30 });
     expect(seen).toEqual([20]);
@@ -102,5 +102,45 @@ describe('installed store', () => {
     await s.update({ musicVolume: 10 });
     installSettings(s);
     expect(getSettings().musicVolume).toBe(10);
+  });
+});
+
+describe('tutorialSeen', () => {
+  it('only a real boolean counts', () => {
+    expect(coerceSettings({ tutorialSeen: 'yes' }, false).tutorialSeen).toBe(false);
+    expect(coerceSettings({ tutorialSeen: true }, false).tutorialSeen).toBe(true);
+    expect(coerceSettings({ musicVolume: 30, animationsDisabled: true }, false)).toEqual({
+      musicVolume: 30,
+      sfxVolume: 70,
+      animationsDisabled: true,
+      tutorialSeen: false,
+    });
+  });
+
+  it('update persists under SETTINGS_KEY only', async () => {
+    const b = memoryBackend({ [STORAGE_KEY]: 'save' });
+    const s = createSettingsStore(b, false);
+    await s.load();
+    await s.update({ tutorialSeen: true });
+    expect(b.data[STORAGE_KEY]).toBe('save');
+    expect(JSON.parse(b.data[SETTINGS_KEY]!).tutorialSeen).toBe(true);
+  });
+});
+
+describe('sfxVolume', () => {
+  it('clamps and ignores garbage', () => {
+    expect(coerceSettings({ sfxVolume: 150 }, false).sfxVolume).toBe(100);
+    expect(coerceSettings({ sfxVolume: -5 }, false).sfxVolume).toBe(0);
+    expect(coerceSettings({ sfxVolume: 'x' }, false).sfxVolume).toBe(70);
+    expect(coerceSettings({ sfxVolume: Number.NaN }, false).sfxVolume).toBe(70);
+    expect(coerceSettings({}, false).sfxVolume).toBe(70);
+  });
+  it('update persists under SETTINGS_KEY only', async () => {
+    const b = memoryBackend({ [STORAGE_KEY]: 'save' });
+    const s = createSettingsStore(b, false);
+    await s.load();
+    await s.update({ sfxVolume: 20 });
+    expect(b.data[STORAGE_KEY]).toBe('save');
+    expect(JSON.parse(b.data[SETTINGS_KEY]!).sfxVolume).toBe(20);
   });
 });

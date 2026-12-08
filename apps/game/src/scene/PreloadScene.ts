@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { ASSET_MANIFEST, IMAGE_SIZES } from '../assets';
 import { t } from '../i18n';
 import { makeText } from './placeholders';
+import { getSettings } from '../settings';
+import { shouldAutoStart } from './tutorialFlow';
 import type { StartSceneData } from './StartScene';
 
 /**
@@ -33,6 +35,7 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.scene.start('StartScene', this.data0);
+    if (shouldAutoStart(getSettings().tutorialSeen)) this.scene.start('TutorialScene', { ...this.data0, firstRun: true });
+    else this.scene.start('StartScene', this.data0);
   }
 }

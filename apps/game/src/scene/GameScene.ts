@@ -2,10 +2,14 @@ import Phaser from 'phaser';
 import type { Board, Command, DynamicKind, Game, GameEvent, GameState, Slot } from '@pisuar/core';
 import type { Session } from '../session';
 import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
-import { contains, hitIndex, urinalRects, type Rect } from './layout';
-import { actualLoss, formatTime, levelLabel } from './format';
+import { contains, floorStripH, hitIndex, standRect, urinalRects, type Rect } from './layout';
+import { actualLoss, formatTime, hudModel } from './format';
+import { TopBar } from './TopBar';
+import { BAR_DEPTH, BAR_H, LEFT_SLOT, insideBar } from './topBarLayout';
 import { skipInfo } from './perkInfo';
-import { playSound } from '../audio';
+import { audio } from '../audioEngine';
+import { heartState } from '../heart';
+import { cueForEvent } from '../soundCatalog';
 import { backAction } from '../backAction';
 import { onAppHidden, onBackButton } from '../lifecycle';
 import {
@@ -16,7 +20,6 @@ import {
   hasTexture,
   makeText,
   occupantLabel,
-  occupantTextureKey,
   outlinedRect,
   PALETTE,
   stretchImage,
@@ -29,8 +32,12 @@ import { perfEnabled } from '../perfStats';
 import { PerfOverlay } from './PerfOverlay';
 import { SlotPool } from './markerPool';
 import { ReactionFx } from './ReactionFx';
+import { GoodBanner } from './GoodBanner';
+import { BoardFx } from './BoardFx';
+import { RigLayer, rigTexturesReady } from './RigLayer';
+import { rigKindOf } from './rigData';
 import { t } from '../i18n';
-import { cameraFlash, cameraShake, motionTween } from './motion';
+import { cameraShake, motionTween } from './motion';
 import { canSkipResult, type ResultKind } from './resultSkip';
 import { heroReaction, occupiedReaction } from './reactionView';
 import type { StartSceneData } from './StartScene';
@@ -59,11 +66,12 @@ const GLYPH_PX = 100;
 
 const FLOOR_H = IMAGE_SIZES.bg_floor!.h;
 /** Pause button in the top-left corner of the HUD. */
-const PAUSE_RECT: Rect = { x: 32, y: 32, w: 120, h: 120 };
+const PAUSE_RECT: Rect = LEFT_SLOT;
 /** Bottom-right corner, clear of the centred HUD/timer and the urinal row. */
 const SKIP_RECT: Rect = { x: GAME_WIDTH - 32 - 460, y: GAME_HEIGHT - 32 - 110, w: 460, h: 110 };
 /** Centred door, same 700:1100 proportion as the `door` art. */
-const DOOR_RECT: Rect = { x: (GAME_WIDTH - 560) / 2, y: 150, w: 560, h: 880 };
+// Starts below the big timer under the top bar.
+const DOOR_RECT: Rect = { x: (GAME_WIDTH - 520) / 2, y: 250, w: 520, h: 800 };
 
 export class GameScene extends Phaser.Scene {
   private run!: Game;
@@ -74,8 +82,11 @@ export class GameScene extends Phaser.Scene {
   private board!: Phaser.GameObjects.Container;
   /** The baked static board: one image per frame instead of ~50 objects + Graphics. */
   private boardTex: Phaser.GameObjects.RenderTexture | null = null;
-  /** Telegraph markers by scheduled-event id; hidden together with the board. */
+  /** Live occupant figures above the baked board, below the markers. */
+  private rigLayer!: RigLayer;
+  private boardFx!: BoardFx;
   private markerLayer!: Phaser.GameObjects.Container;
+  /** Telegraph markers by scheduled-event id; hidden together with the board. */
   private markers = new Map<number, Phaser.GameObjects.Container>();
   /** Preallocated telegraph glyphs per event kind (2 each: two events can overlap from level 30). */
   private glyphPools = new Map<DynamicKind, SlotPool<Phaser.GameObjects.Text>>();
@@ -87,7 +98,8 @@ export class GameScene extends Phaser.Scene {
   private door!: Phaser.GameObjects.Container;
   private skipBg!: Phaser.GameObjects.Graphics;
   private skipText!: Phaser.GameObjects.Text;
-  private hudText!: Phaser.GameObjects.Text;
+  private topBar!: TopBar;
+  private recordAtStart = 0;
   private timerText!: Phaser.GameObjects.Text;
   private message!: Phaser.GameObjects.Text;
   private summary!: SummaryOverlay;
@@ -99,6 +111,7 @@ export class GameScene extends Phaser.Scene {
   private inputLockedUntil = 0;
   private lastSkipEnabled: boolean | null = null;
   private reactionFx!: ReactionFx;
+  private goodBanner!: GoodBanner;
   /** The pending auto-advance after a pick; a tap may cancel it (see `canSkipResult`). */
   private resultTimer: Phaser.Time.TimerEvent | null = null;
   private resultKind: ResultKind | null = null;
@@ -114,8 +127,12 @@ export class GameScene extends Phaser.Scene {
   init(data: GameSceneData): void {
     this.session = data.session;
     this.run = data.game;
+    // The HUD shows the record as it stood when the run began.
+    this.recordAtStart = data.game.state.record;
     this.rects = [];
     this.boardTex = null;
+    this.rigLayer = undefined as unknown as RigLayer;
+    this.boardFx = undefined as unknown as BoardFx;
     this.resultTimer = null;
     this.resultKind = null;
     this.markers = new Map();
@@ -136,8 +153,11 @@ export class GameScene extends Phaser.Scene {
 
     this.board = this.add.container(0, 0).setVisible(false);
     this.boardTex = this.add.renderTexture(0, 0, width, height).setOrigin(0, 0);
+    this.rigLayer = new RigLayer(this);
+    this.boardFx = new BoardFx(this);
     this.markerLayer = this.add.container(0, 0);
-    this.reactionFx = new ReactionFx(this);
+    this.reactionFx = new ReactionFx(this, undefined, (rig) => this.rigLayer.isLive(rig));
+    this.goodBanner = new GoodBanner(this);
     for (const kind of ['mop', 'arrive', 'leave'] as const) {
       const { glyph, tint } = shadowFor(kind);
       const texts = [0, 1].map(() =>
@@ -163,21 +183,31 @@ export class GameScene extends Phaser.Scene {
 
     this.skipBg = this.add.graphics();
     this.skipText = makeText(this, SKIP_RECT.x + SKIP_RECT.w / 2, SKIP_RECT.y + SKIP_RECT.h / 2, 40);
-    this.hudText = makeText(this, width - 40, 60, 52).setOrigin(1, 0.5);
-    this.timerText = makeText(this, width / 2, 90, 100);
+    this.topBar = new TopBar(this);
+    this.timerText = makeText(this, width / 2, BAR_H + 70, 100);
     this.message = makeText(this, width / 2, height - 90, 84).setAlpha(0);
 
-    this.pauseBg = this.add.graphics();
+    this.pauseBg = this.add.graphics().setDepth(BAR_DEPTH);
     outlinedRect(this.pauseBg, PAUSE_RECT, PALETTE.button);
-    this.pauseText = makeText(this, PAUSE_RECT.x + PAUSE_RECT.w / 2, PAUSE_RECT.y + PAUSE_RECT.h / 2, 64, 'II');
+    this.pauseText = makeText(this, PAUSE_RECT.x + PAUSE_RECT.w / 2, PAUSE_RECT.y + PAUSE_RECT.h / 2, 56, 'II').setDepth(BAR_DEPTH);
     this.pause = new PauseOverlay(this, {
-      onResume: () => this.dispatch({ type: 'resume' }),
-      onEndRun: () => this.dispatch({ type: 'endRun' }),
+      onResume: () => {
+        audio.playCue('btnGreen');
+        this.dispatch({ type: 'resume' });
+      },
+      onEndRun: () => {
+        audio.playCue('btnRed');
+        this.dispatch({ type: 'endRun' });
+      },
     });
 
     this.summary = new SummaryOverlay(this, {
-      onContinue: () => this.dispatch({ type: 'buyPerk', perk: 'continue' }),
+      onContinue: () => {
+        audio.playCue('btnYellow');
+        this.dispatch({ type: 'buyPerk', perk: 'continue' });
+      },
       onOk: () => {
+        audio.playCue('btnGreen');
         this.dispatch({ type: 'acknowledgeSummary' });
         this.toStart();
       },
@@ -191,12 +221,16 @@ export class GameScene extends Phaser.Scene {
     const offHidden = onAppHidden(() => this.toStart());
     const offBack = onBackButton(() => this.onBack());
     if (perfEnabled(import.meta.env.MODE, window.location.search)) this.perf = new PerfOverlay(this);
+    audio.setTheme('game');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      audio.setHeart('none');
+      audio.setPaused(false);
       offHidden();
       offBack();
       this.perf?.destroy();
       this.perf = null;
-      this.reactionFx.clear();
+      this.reactionFx.dispose();
+      this.goodBanner.hide();
     });
 
     this.syncFromState();
@@ -207,6 +241,7 @@ export class GameScene extends Phaser.Scene {
     // `tick` is a no-op outside PLAYING; the state is read once per frame.
     const events = this.run.dispatch({ type: 'tick', dtMs: Math.min(delta, MAX_TICK_MS) });
     const s = this.run.state;
+    audio.setHeart(heartState(s.timeLeftMs, s.phase, s.paused));
     if (events.length > 0) this.afterEvents(s, events);
     else if (s.phase === 'PLAYING') this.refreshHud(s);
   }
@@ -233,6 +268,8 @@ export class GameScene extends Phaser.Scene {
       this.dispatch({ type: 'pause' });
       return;
     }
+    // The rest of the top bar is not a play area.
+    if (insideBar(y)) return;
     if ((s.phase === 'DOOR_CLOSED' || s.phase === 'PLAYING') && contains(SKIP_RECT, x, y)) {
       if (skipInfo(s).enabled) this.dispatch({ type: 'skipLevel' });
       return;
@@ -295,24 +332,23 @@ export class GameScene extends Phaser.Scene {
 
   private handle(s: Readonly<GameState>, events: GameEvent[]): void {
     for (const ev of events) {
+      const cue = cueForEvent(ev.type);
+      if (cue) audio.playCue(cue);
       switch (ev.type) {
         case 'LevelStarted':
+          audio.setTheme('game');
           this.syncFromState(s);
           break;
         case 'DoorOpening':
-          playSound(this, 'door_open');
           this.openDoorAnim();
           break;
         case 'PickedBest':
-          playSound(this, 'pick_good');
           this.clearMarkers();
-          cameraFlash(this, 200, 46, 204, 113);
-          this.say(t('game.good'), PALETTE.textGood);
+          this.showGoodBanner(ev.index);
           this.reactFx(heroReaction('best', null), ev.index);
           this.showResult(ev.best, 'best');
           break;
         case 'PickedWorse':
-          playSound(this, 'pick_bad');
           this.clearMarkers();
           {
             const lost = actualLoss(this.balanceBefore, s.balance);
@@ -322,23 +358,23 @@ export class GameScene extends Phaser.Scene {
           this.showResult(ev.best, 'worse');
           break;
         case 'PickedOccupied':
-          playSound(this, 'pick_occupied');
           cameraShake(this, 200, 0.012);
           this.floatText(this.rects[ev.index], `−${formatTime(ev.penaltyMs)} s`);
           if (this.rects[ev.index]) {
             this.reactionFx.playOccupied(
               occupiedReaction(ev.occupant),
               this.rects[ev.index]!,
-              occupantTextureKey(ev.occupant),
+              this.rigLayer.rigAt(ev.index),
             );
           }
           this.flashTimer();
           break;
         case 'TimedOut':
-          playSound(this, 'timeout');
+          audio.setTheme('peed');
+          audio.setHeart('none');
           this.message.setAlpha(0);
           this.clearMarkers();
-          this.summary.show(s);
+          this.showOverlay(this.summary, s);
           break;
         case 'Telegraphed':
           this.addMarker(ev.id, ev.kind, ev.index);
@@ -352,21 +388,26 @@ export class GameScene extends Phaser.Scene {
           this.removeMarker(ev.id);
           break;
         case 'Paused':
+          audio.setPaused(true);
+          audio.playCue('pop');
           this.setBoardVisible(false);
-          this.pause.show(s);
+          this.showOverlay(this.pause, s);
           break;
         case 'Resumed':
+          audio.setPaused(false);
+          audio.playCue('pop');
           this.pause.hide();
           this.setBoardVisible(s.phase !== 'DOOR_CLOSED');
           break;
         case 'RunEnded':
+          audio.setTheme('menu');
+          audio.setHeart('none');
           this.pause.hide();
           this.message.setAlpha(0);
           this.clearMarkers();
-          this.summary.show(s);
+          this.showOverlay(this.summary, s);
           break;
         case 'PerkBought':
-          playSound(this, 'perk');
           this.say(`−${ev.price}`, PALETTE.textDim);
           break;
         case 'NewRecord':
@@ -384,6 +425,7 @@ export class GameScene extends Phaser.Scene {
     const closed = s.phase === 'DOOR_CLOSED';
     this.tweens.killTweensOf([this.door, this.timerText]);
     this.reactionFx.clear();
+    this.goodBanner.hide();
     this.resultTimer?.remove(false);
     this.resultTimer = null;
     this.inputLockedUntil = 0;
@@ -395,9 +437,9 @@ export class GameScene extends Phaser.Scene {
     this.clearMarkers();
     for (const ev of s.pending) if (ev.telegraphed) this.addMarker(ev.id, ev.kind, ev.index);
     this.door.setScale(1, 1).setVisible(closed);
-    if (s.phase === 'SUMMARY') this.summary.show(s);
+    if (s.phase === 'SUMMARY') this.showOverlay(this.summary, s);
     else this.summary.hide();
-    if (s.paused) this.pause.show(s);
+    if (s.paused) this.showOverlay(this.pause, s);
     else this.pause.hide();
     this.timerText.setColor(PALETTE.text).setScale(1);
     this.refreshHud(s);
@@ -409,11 +451,16 @@ export class GameScene extends Phaser.Scene {
     this.rects = urinalRects(board.length, width, height);
     const g = this.add.graphics();
     this.board.add(g);
-    board.forEach((slot, i) => this.drawSlotView(g, this.rects[i]!, slot));
+    const textured = new Set<number>();
+    board.forEach((slot, i) => {
+      if (this.drawSlotView(g, this.rects[i]!, slot)) textured.add(i);
+    });
     // Bake: Phaser re-runs every Graphics command each frame, so the static board is
     // drawn once into a texture and the build objects are dropped.
     const tex = this.boardTex;
     if (!tex) return;
+    this.rigLayer.sync(board, this.rects, (i) => textured.has(i));
+    this.boardFx.setBoard(board, this.rects);
     this.board.setVisible(true);
     tex.clear();
     tex.draw(this.board);
@@ -422,16 +469,17 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** One slot from textures where they exist, else the placeholder shapes. */
-  private drawSlotView(g: Phaser.GameObjects.Graphics, r: Rect, slot: Slot): void {
+  /** Returns true when the textured art path was taken (so the live rig may be shown). */
+  private drawSlotView(g: Phaser.GameObjects.Graphics, r: Rect, slot: Slot): boolean {
     const floorKey = slot.floor !== 'clean' ? `floor_${slot.floor}` : '';
     const kind = slot.occupant?.kind;
-    const personKey = kind ? occupantTextureKey(kind) : '';
+    const rigKind = kind ? rigKindOf(kind) : null;
     const oos = kind === 'outOfOrder';
     const baseKey = oos ? 'urinal_oos' : 'urinal';
     const art =
       hasTexture(this, baseKey) &&
       (floorKey === '' || hasTexture(this, floorKey)) &&
-      (personKey === '' || hasTexture(this, personKey));
+      (rigKind === null || rigTexturesReady(this, rigKind));
     if (!art) {
       drawSlot(g, r, slot);
       // `gap` already has its forbidden glyph drawn by `drawSlot` ('⊘' may be tofu).
@@ -440,9 +488,9 @@ export class GameScene extends Phaser.Scene {
         marker.setText(occupantLabel(kind));
         this.board.add(marker);
       }
-      return;
+      return false;
     }
-    const floorH = Math.max(24, r.h * 0.12);
+    const floorH = floorStripH(r);
     const strip = { x: r.x - 4, y: r.y + r.h, w: r.w + 8, h: floorH };
     if (floorKey) this.board.add(stretchImage(this, floorKey, strip));
     else outlinedRect(g, strip, PALETTE.floor.clean, 6);
@@ -452,14 +500,26 @@ export class GameScene extends Phaser.Scene {
       const glyph = this.add.graphics();
       this.board.add(glyph);
       drawForbidden(glyph, r.x + r.w / 2, r.y + r.h * 0.6, r.w * 0.3);
-    } else if (personKey && !oos) {
-      this.board.add(containImage(this, personKey, { x: r.x + r.w * 0.1, y: r.y, w: r.w * 0.8, h: r.h * 0.75 }));
     }
+    // Occupants are live rigs (RigLayer), not part of the bake.
+    return true;
+  }
+
+  /**
+   * Opens the pause or summary screen. The hero and his reaction (wave, brawl, banner) sit above
+   * the overlays, so they are cleared first: a time loss that ends the run must not leave them on top.
+   */
+  private showOverlay(overlay: { show(s: Readonly<GameState>): void }, s: Readonly<GameState>): void {
+    this.reactionFx.clear();
+    this.goodBanner.hide();
+    overlay.show(s);
   }
 
   private refreshHud(s: Readonly<GameState>): void {
     // Text.setText is a no-op for an unchanged string; colours/graphics are cached.
-    this.hudText.setText(`${levelLabel(s.playerLevel)} | ${s.balance}`);
+    const hud = hudModel(s, this.recordAtStart);
+    this.topBar.setCentre(hud.centre);
+    this.topBar.setBalance(hud.balance);
     this.timerText.setText(formatTime(s.timeLeftMs));
     const skip = skipInfo(s);
     this.skipText.setText(skip.label);
@@ -491,6 +551,8 @@ export class GameScene extends Phaser.Scene {
 
   private setBoardVisible(v: boolean): void {
     this.boardTex?.setVisible(v);
+    this.rigLayer.container.setVisible(v);
+    this.boardFx.setVisible(v);
     this.markerLayer.setVisible(v);
   }
 
@@ -565,6 +627,13 @@ export class GameScene extends Phaser.Scene {
   private reactFx(reaction: ReturnType<typeof heroReaction>, index: number): void {
     const r = this.rects[index];
     if (r) this.reactionFx.playHero(reaction, r);
+  }
+
+  private showGoodBanner(index: number): void {
+    const r = this.rects[index];
+    if (!r) return;
+    const head = standRect(r);
+    this.goodBanner.show({ x: head.x + head.w / 2, y: head.y });
   }
 
   private advanceResult(): void {
