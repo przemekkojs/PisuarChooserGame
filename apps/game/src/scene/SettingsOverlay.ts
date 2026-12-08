@@ -121,6 +121,8 @@ export class SettingsOverlay {
       void getSettingsStore()?.update({ animationsDisabled: !getSettings().animationsDisabled });
       this.render();
     } else if (contains(CLOSE_RECT, x, y)) {
+      audio.playCue('btnGreen');
+      audio.playCue('pop');
       this.hide();
       this.onClose();
     }

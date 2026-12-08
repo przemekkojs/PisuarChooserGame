@@ -7,8 +7,8 @@ import { App } from '@capacitor/app';
 import { backAction } from '../backAction';
 import { onBackButton } from '../lifecycle';
 import { t } from '../i18n';
-import { music } from '../music';
-import { getSettings, getSettingsStore } from '../settings';
+import { audio } from '../audioEngine';
+import { buttonCue } from '../uiSound';
 import { SettingsOverlay } from './SettingsOverlay';
 import { GEAR_RECT, HELP_RECT } from './settingsLayout';
 import { MenuBackdrop } from './menuBackdrop';
@@ -69,17 +69,17 @@ export class StartScene extends Phaser.Scene {
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.settingsOverlay.pointerMove(p.x));
     this.input.on('pointerup', () => this.settingsOverlay.pointerUp());
     const offBack = onBackButton(() => {
-      if (this.settingsOverlay.visible) this.settingsOverlay.hide();
+      if (this.settingsOverlay.visible) {
+        this.settingsOverlay.hide();
+        audio.playCue('pop');
+      }
       else if (backAction('start', false) === 'exit') void App.exitApp();
     });
-    // Music: one global loop; the volume follows the settings live.
-    music.setVolume(getSettings().musicVolume);
-    music.attach(this);
-    const offSettings = getSettingsStore()?.subscribe((st) => music.setVolume(st.musicVolume));
+    // Music: the menu theme is shared with the tutorial, so it keeps playing across them.
+    audio.setTheme('menu');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       backdrop.stop();
       offBack();
-      offSettings?.();
     });
   }
 
@@ -111,15 +111,19 @@ export class StartScene extends Phaser.Scene {
     if (this.settingsOverlay.pointerDown(x, y)) return;
     if (this.time.now < this.lockedUntil) return;
     if (contains(GEAR_RECT, x, y)) {
+      audio.playCue('pop');
       this.settingsOverlay.show();
       return;
     }
     if (contains(HELP_RECT, x, y)) {
+      audio.playCue('pop');
       this.scene.start('TutorialScene', { session: this.session, firstRun: false });
       return;
     }
     const b = MENU_BUTTONS.find((btn) => contains(btn.rect, x, y));
     if (!b) return;
+    audio.playCue(buttonCue(b.fill));
+    audio.playCue('pop');
     const data: GameSceneData = { session: this.session, game: this.session.newGame(b.d) };
     this.scene.start('GameScene', data);
   }

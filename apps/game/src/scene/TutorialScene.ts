@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { bestIndices } from '@pisuar/core';
 import type { Board } from '@pisuar/core';
 import { IMAGE_SIZES } from '../assets';
+import { audio } from '../audioEngine';
 import { t } from '../i18n';
 import { onBackButton } from '../lifecycle';
 import type { Session } from '../session';
@@ -80,6 +81,7 @@ export class TutorialScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     this.lockedUntil = this.time.now + LOCK_MS;
+    audio.setTheme('menu');
     this.add.rectangle(width / 2, height / 2, width, height, PALETTE.background);
     if (hasTexture(this, 'bg_wall')) stretchImage(this, 'bg_wall', { x: 0, y: 0, w: width, h: height });
     if (hasTexture(this, 'bg_floor')) {
@@ -113,6 +115,7 @@ export class TutorialScene extends Phaser.Scene {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => (this.down = { x: p.x, y: p.y }));
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => this.onUp(p.x, p.y));
     const offBack = onBackButton(() => {
+      audio.playCue('pop');
       if (afterBack(this.confirm.visible) === 'openConfirm') this.confirm.show();
       else this.confirm.hide();
     });
@@ -245,16 +248,23 @@ export class TutorialScene extends Phaser.Scene {
     if (!down || this.time.now < this.lockedUntil) return;
     if (this.confirm.visible) {
       const r = this.confirm.tap(x, y);
-      if (r === 'yes') this.finish();
-      else if (r === 'no') this.confirm.hide();
+      if (r === 'yes') {
+        audio.playCue('btnGreen');
+        this.finish();
+      } else if (r === 'no') {
+        audio.playCue('btnRed');
+        this.confirm.hide();
+      }
       return;
     }
     const n = SLIDES.length;
     switch (classifyGesture(down, { x, y })) {
       case 'swipeLeft':
+        audio.playCue('pop');
         this.go(nextIndex(this.index, n));
         return;
       case 'swipeRight':
+        audio.playCue('pop');
         this.go(prevIndex(this.index, n));
         return;
       case 'none':
@@ -264,23 +274,30 @@ export class TutorialScene extends Phaser.Scene {
     }
     const last = isLast(this.index, n);
     if (last && contains(PLAY_RECT, x, y)) {
+      audio.playCue('btnGreen');
       this.finish();
       return;
     }
     if (this.resolved && contains(RETRY_RECT, x, y)) {
+      audio.playCue('pop');
       this.retry();
       return;
     }
     const target = hitTarget(x, y, this.rects, this.slide.kind === 'puzzle');
     switch (target.kind) {
       case 'skip':
+        audio.playCue('pop');
         this.confirm.show();
         break;
       case 'prev':
+        audio.playCue('pop');
         this.go(prevIndex(this.index, n));
         break;
       case 'next':
-        if (!last) this.go(nextIndex(this.index, n));
+        if (!last) {
+          audio.playCue('pop');
+          this.go(nextIndex(this.index, n));
+        }
         break;
       case 'urinal':
         this.pick(target.index);
