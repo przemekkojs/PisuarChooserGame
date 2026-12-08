@@ -5,6 +5,7 @@ import {
   CHECKBOX_RECT,
   CLOSE_RECT,
   GEAR_RECT,
+  SFX_SLIDER_TRACK,
   SLIDER_TRACK,
   sliderKnobX,
   sliderValueAt,
@@ -40,7 +41,7 @@ describe('sliderKnobX', () => {
 });
 
 describe('settings rects', () => {
-  const rects = { GEAR_RECT, SLIDER_TRACK, CHECKBOX_RECT, CLOSE_RECT };
+  const rects = { GEAR_RECT, SLIDER_TRACK, SFX_SLIDER_TRACK, CHECKBOX_RECT, CLOSE_RECT };
   it('fit on the canvas', () => {
     for (const r of Object.values(rects)) {
       expect(r.x).toBeGreaterThanOrEqual(0);
@@ -50,7 +51,7 @@ describe('settings rects', () => {
     }
   });
   it('do not overlap each other (panel rects only)', () => {
-    const panel = [SLIDER_TRACK, CHECKBOX_RECT, CLOSE_RECT];
+    const panel = [SLIDER_TRACK, SFX_SLIDER_TRACK, CHECKBOX_RECT, CLOSE_RECT];
     for (const a of panel) {
       for (const b of panel) {
         if (a === b) continue;
@@ -58,5 +59,14 @@ describe('settings rects', () => {
         expect(contains(b, a.x + a.w, a.y + a.h)).toBe(false);
       }
     }
+  });
+});
+
+describe('effects slider', () => {
+  it('sits below the music slider with the same width and clamps its values', () => {
+    expect(SFX_SLIDER_TRACK.y).toBeGreaterThan(SLIDER_TRACK.y + SLIDER_TRACK.h);
+    expect(SFX_SLIDER_TRACK.w).toBe(SLIDER_TRACK.w);
+    expect(sliderValueAt(SFX_SLIDER_TRACK, -1)).toBe(0);
+    expect(sliderValueAt(SFX_SLIDER_TRACK, 99999)).toBe(100);
   });
 });

@@ -8,9 +8,11 @@ import type { Rect } from './layout';
 /** The gear lives in the top bar's left slot. */
 export const GEAR_RECT: Rect = LEFT_SLOT;
 /** Music volume track (the knob moves along its x range). */
-export const SLIDER_TRACK: Rect = { x: 560, y: 430, w: 800, h: 24 };
-export const CHECKBOX_RECT: Rect = { x: 560, y: 590, w: 90, h: 90 };
-export const CLOSE_RECT: Rect = { x: GAME_WIDTH / 2 - 200, y: 830, w: 400, h: 130 };
+export const SLIDER_TRACK: Rect = { x: 560, y: 400, w: 800, h: 24 };
+/** Effects volume track, under the music one. */
+export const SFX_SLIDER_TRACK: Rect = { x: 560, y: 550, w: 800, h: 24 };
+export const CHECKBOX_RECT: Rect = { x: 560, y: 660, w: 90, h: 90 };
+export const CLOSE_RECT: Rect = { x: GAME_WIDTH / 2 - 200, y: 850, w: 400, h: 130 };
 
 /** Volume 0-100 for a pointer at `x` over the track (clamped, whole numbers). */
 export function sliderValueAt(track: Rect, x: number): number {
