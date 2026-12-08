@@ -38,6 +38,9 @@ export const IMAGE_SIZES: Record<string, { w: number; h: number }> = {
   ...rigPartEntries((_key, part, kind) => ({ w: RIGS[kind].parts[part].w, h: RIGS[kind].parts[part].h })),
 };
 
+/** Sounds already replaced by a real recording (default: the silent placeholder .wav). */
+const REAL_AUDIO_EXT: Record<string, string> = { music_menu: 'ogg' };
+
 export const ASSET_MANIFEST: AssetManifest = {
   images: {
     door: 'assets/door.svg',
@@ -55,5 +58,5 @@ export const ASSET_MANIFEST: AssetManifest = {
     hero_wet: 'assets/hero_wet.svg',
     ...rigPartEntries((key) => `assets/${key}.svg`),
   },
-  sounds: Object.fromEntries(SOUNDS.map((x) => [x.key, `audio/${x.key}.wav`])),
+  sounds: Object.fromEntries(SOUNDS.map((x) => [x.key, `audio/${x.key}.${REAL_AUDIO_EXT[x.key] ?? 'wav'}`])),
 };

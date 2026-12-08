@@ -96,7 +96,7 @@ Kanały: `music` (suwak „Muzyka”), `game` i `ui` (suwak „Efekty”).
 
 | Klucz | Plik | Kanał | Zdarzenie | Długość |
 |---|---|---|---|---|
-| `music_menu` | `audio/music_menu.wav` | music | Muzyka menu i samouczka (pętla, bezszwowa) | 30 s |
+| `music_menu` | `audio/music_menu.ogg` | music | Muzyka menu i samouczka (pętla, bezszwowa) | 30 s |
 | `music_game` | `audio/music_game.wav` | music | Muzyka rozgrywki (pętla) | 30 s |
 | `music_peed` | `audio/music_peed.wav` | music | Muzyka po zsikaniu (pętla) | 30 s |
 | `relief_1`, `relief_2`, `relief_3` | `audio/relief_1_*.wav` | game | Dobry wybór (losowy z 3) | ≤ 1 s |

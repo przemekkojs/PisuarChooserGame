@@ -28,7 +28,9 @@ function wav(seconds) {
   b.write('data', 36, 'ascii'); b.writeUInt32LE(dataLen, 40);
   return b;
 }
+const REAL = new Set(['music_menu']); // replaced by real .ogg files, no placeholder
 for (const [k, seconds] of Object.entries(LENGTHS)) {
+  if (REAL.has(k)) continue;
   writeFileSync(resolve(pub, 'audio', `${k}.wav`), wav(seconds));
 }
 console.log('assets generated');

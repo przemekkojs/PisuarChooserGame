@@ -76,6 +76,13 @@ describe('asset manifest', () => {
   });
 
   for (const [key, path] of Object.entries(ASSET_MANIFEST.sounds)) {
+    if (path.endsWith('.ogg')) {
+      it(`sound ${key} exists and is an Ogg file`, () => {
+        const b = readFileSync(resolve(publicDir, path));
+        expect(b.toString('ascii', 0, 4)).toBe('OggS');
+      });
+      continue;
+    }
     it(`sound ${key} exists and is a valid WAV`, () => {
       const file = resolve(publicDir, path);
       expect(existsSync(file)).toBe(true);

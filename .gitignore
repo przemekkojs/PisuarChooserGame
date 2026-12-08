@@ -4,3 +4,7 @@ apps/game/android/app/build
 .superpowers/
 *.jks
 *.keystore
+
+*.ogg
+*.m4a
+*.mp3
