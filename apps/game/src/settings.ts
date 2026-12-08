@@ -5,6 +5,8 @@ export const SETTINGS_KEY = 'pisuar-chooser-settings-v1';
 export interface Settings {
   /** 0-100. */
   musicVolume: number;
+  /** 0-100, effects (game + UI sounds). */
+  sfxVolume: number;
   animationsDisabled: boolean;
   /** Set once the tutorial was finished or its skip confirmed. */
   tutorialSeen: boolean;
@@ -13,7 +15,7 @@ export interface Settings {
 const DEFAULT_VOLUME = 70;
 
 export function defaultSettings(reducedMotion: boolean): Settings {
-  return { musicVolume: DEFAULT_VOLUME, animationsDisabled: reducedMotion, tutorialSeen: false };
+  return { musicVolume: DEFAULT_VOLUME, sfxVolume: DEFAULT_VOLUME, animationsDisabled: reducedMotion, tutorialSeen: false };
 }
 
 function volume(v: unknown): number {
@@ -28,6 +30,7 @@ export function coerceSettings(raw: unknown, reducedMotion: boolean): Settings {
   const o = raw as Record<string, unknown>;
   return {
     musicVolume: 'musicVolume' in o ? volume(o.musicVolume) : d.musicVolume,
+    sfxVolume: 'sfxVolume' in o ? volume(o.sfxVolume) : d.sfxVolume,
     animationsDisabled: typeof o.animationsDisabled === 'boolean' ? o.animationsDisabled : d.animationsDisabled,
     tutorialSeen: o.tutorialSeen === true,
   };
