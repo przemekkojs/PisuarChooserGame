@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLanguage } from '../src/i18n';
 import { createGame, type GameState } from '@pisuar/core';
-import { SUMMARY_HERO_RECT, summaryButtons, summaryInfo } from '../src/scene/summaryInfo';
+import { SUMMARY_HERO_RECT, SUMMARY_PUDDLE_RECT, summaryButtons, summaryInfo } from '../src/scene/summaryInfo';
 import { t } from '../src/i18n';
 import { GAME_HEIGHT, GAME_WIDTH } from '../src/constants';
 
@@ -16,12 +16,16 @@ describe('summaryInfo', () => {
     expect(summaryInfo({ ...base(), phase: 'SUMMARY', endedByPlayer: false })).toEqual({
       title: 'Zsikałeś się!',
       wet: true,
+      skin: 'heroPeed',
+      puddle: true,
     });
   });
   it('voluntary end of turn shows a neutral title and no stain', () => {
     expect(summaryInfo({ ...base(), phase: 'SUMMARY', endedByPlayer: true })).toEqual({
       title: 'Koniec tury',
       wet: false,
+      skin: 'hero',
+      puddle: false,
     });
   });
 });
@@ -56,5 +60,16 @@ describe('summaryButtons', () => {
     setLanguage('en');
     expect(t('summary.menu')).toBe('Menu');
     setLanguage('pl');
+  });
+});
+
+describe('SUMMARY_PUDDLE_RECT', () => {
+  it('lies under the hero feet, centred, about 0.9 of his width, with the floor_pee aspect', () => {
+    const r = SUMMARY_HERO_RECT;
+    const p = SUMMARY_PUDDLE_RECT;
+    expect(p.x + p.w / 2).toBeCloseTo(r.x + r.w / 2, 6);
+    expect(p.y + p.h / 2).toBeCloseTo(r.y + r.h, 6);
+    expect(p.w).toBeCloseTo(r.w * 0.9, 6);
+    expect(p.h).toBeCloseTo((p.w * 60) / 200, 6);
   });
 });

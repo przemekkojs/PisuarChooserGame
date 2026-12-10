@@ -7,7 +7,8 @@ import { t } from '../i18n';
 import type { GameState } from '@pisuar/core';
 import { contains, type Rect } from './layout';
 import { continueInfo } from './perkInfo';
-import { SUMMARY_HERO_RECT, SUMMARY_STATS_X, summaryButtons, summaryInfo } from './summaryInfo';
+import { SUMMARY_HERO_RECT, SUMMARY_PUDDLE_RECT, SUMMARY_STATS_X, summaryButtons, summaryInfo } from './summaryInfo';
+import type { SummaryLook } from './summaryInfo';
 import { makeText, PALETTE } from './placeholders';
 
 /**
@@ -32,7 +33,11 @@ export interface SummaryHandlers {
 export class SummaryOverlay {
   private readonly root: Phaser.GameObjects.Container;
   private readonly panel: Phaser.GameObjects.Container;
-  private readonly hero: CharacterRig | null = null;
+  /** Both skins are created once and toggled; `hero` is the one shown now. */
+  private readonly rigs: Partial<Record<SummaryLook['skin'], CharacterRig>> = {};
+  private hero: CharacterRig | null = null;
+  private readonly puddle: Phaser.GameObjects.Image | null = null;
+  private puddleScale = { x: 1, y: 1 };
   private shake: Phaser.Tweens.Tween | null = null;
   private readonly titleText: Phaser.GameObjects.Text;
   private readonly solvedText: Phaser.GameObjects.Text;
@@ -62,11 +67,21 @@ export class SummaryOverlay {
     this.titleText = makeText(scene, width / 2, 175, 84, t('summary.peed')).setColor(PALETTE.textBad);
     this.root.add(this.titleText);
 
-    if (rigTexturesReady(scene, 'hero')) {
-      this.hero = new CharacterRig(scene, 'hero');
-      this.hero.place(r);
-      this.root.add(this.hero.container);
-    } else {
+    if (scene.textures.exists('floor_pee')) {
+      const p = SUMMARY_PUDDLE_RECT;
+      this.puddle = add.image(p.x + p.w / 2, p.y + p.h / 2, 'floor_pee').setDisplaySize(p.w, p.h).setVisible(false);
+      this.puddleScale = { x: this.puddle.scaleX, y: this.puddle.scaleY };
+      this.root.add(this.puddle);
+    }
+    for (const skin of ['hero', 'heroPeed'] as const) {
+      if (!rigTexturesReady(scene, skin)) continue;
+      const rig = new CharacterRig(scene, skin);
+      rig.place(r);
+      rig.container.setVisible(false);
+      this.rigs[skin] = rig;
+      this.root.add(rig.container);
+    }
+    if (!this.rigs.hero && !this.rigs.heroPeed) {
       this.root.add(
         add.rectangle(r.x + r.w / 2, r.y + r.h, r.w * 0.5, r.h * 0.9, PALETTE.hero).setOrigin(0.5, 1).setStrokeStyle(6, PALETTE.outline),
       );
@@ -97,6 +112,12 @@ export class SummaryOverlay {
     this.refresh(s);
     this.root.setVisible(true);
     this.panel.setAlpha(0);
+    const look = summaryInfo(s);
+    this.stopHero();
+    for (const rig of Object.values(this.rigs)) rig.container.setVisible(false);
+    this.hero = this.rigs[look.skin] ?? this.rigs.hero ?? this.rigs.heroPeed ?? null;
+    this.hero?.container.setVisible(true);
+    this.showPuddle(look.puddle);
     this.startHero();
     motionTween(this.scene, {
       targets: this.panel,
@@ -106,8 +127,20 @@ export class SummaryOverlay {
     });
   }
 
+  /** The puddle spreads out under the feet during the wetting window (static without animations). */
+  private showPuddle(on: boolean): void {
+    if (!this.puddle) return;
+    this.scene.tweens.killTweensOf(this.puddle);
+    this.puddle.setVisible(on);
+    if (!on) return;
+    const { x, y } = this.puddleScale;
+    this.puddle.setScale(x * 0.2, y * 0.2).setAlpha(0);
+    motionTween(this.scene, { targets: this.puddle, scaleX: x, scaleY: y, alpha: 1, duration: SUMMARY_LOCK_MS, ease: 'Quad.easeOut' });
+  }
+
   hide(): void {
     this.scene.tweens.killTweensOf(this.panel);
+    if (this.puddle) this.scene.tweens.killTweensOf(this.puddle);
     this.stopHero();
     this.root.setVisible(false);
   }
