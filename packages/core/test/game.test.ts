@@ -279,13 +279,13 @@ describe('perks', () => {
     const e1 = g.dispatch({ type: 'buyPerk', perk: 'continue' });
     expect(e1).toEqual([
       { type: 'PerkBought', perk: 'continue', price: 15 },
-      { type: 'LevelStarted', board: g.state.board, timeMs: levelParams(2, 'hard').timeMs },
+      { type: 'LevelStarted', board: g.state.board, timeMs: levelParams(2, 'easy').timeMs },
     ]);
     expect(g.state.phase).toBe('DOOR_CLOSED');
     expect(g.state.balance).toBe(85);
     expect(g.state.playerLevel).toBe(0);
     expect(g.state.difficultyLevel).toBe(2);
-    expect(g.state.timeLeftMs).toBe(levelParams(2, 'hard').timeMs);
+    expect(g.state.timeLeftMs).toBe(levelParams(2, 'easy').timeMs);
 
     lose(g);
     const e2 = g.dispatch({ type: 'buyPerk', perk: 'continue' });
@@ -293,6 +293,18 @@ describe('perks', () => {
     expect(g.state.balance).toBe(55);
     expect(g.state.difficultyLevel).toBe(3);
     expect(g.state.perkUses.continue).toBe(2);
+  });
+
+  it('continue keeps hard mode: board stays in 12-18 urinals', () => {
+    const g = mk({ balance: 100 });
+    g.dispatch({ type: 'startGame', difficulty: 'hard' });
+    lose(g);
+    g.dispatch({ type: 'buyPerk', perk: 'continue' });
+    expect(g.state.difficulty).toBe('hard');
+    expect(g.state.difficultyLevel).toBe(2);
+    expect(g.state.board.length).toBeGreaterThanOrEqual(12);
+    expect(g.state.board.length).toBeLessThanOrEqual(18);
+    expect(g.state.board.length).toBe(levelParams(2, 'hard').urinals);
   });
 
   it('continue with too little balance -> PerkRejected, state unchanged', () => {
@@ -346,7 +358,7 @@ describe('level counters', () => {
     g.dispatch({ type: 'buyPerk', perk: 'continue' });
     expect(g.state.playerLevel).toBe(2);
     expect(g.state.difficultyLevel).toBe(6);
-    expect(g.state.levelTimeMs).toBe(levelParams(6, 'hard').timeMs);
+    expect(g.state.levelTimeMs).toBe(levelParams(6, 'easy').timeMs);
   });
 
   it("startGame('hard') starts at difficultyLevel 1", () => {
@@ -659,14 +671,14 @@ describe('pickUrinal on gap, child and parent', () => {
 });
 
 describe('dynamic events (mop)', () => {
-  /** Hard run (level 15, mop unlocked) whose first level has one mop that will apply. */
+  /** Hard run (all dynamic kinds unlocked from L1) whose first level has one mop that will apply. */
   function withMop(balance = 0): { g: Game; ev: ScheduledEvent } {
     for (let seed = 1; seed <= 500; seed++) {
       const g = mk({ seed, balance });
       g.dispatch({ type: 'startGame', difficulty: 'hard' });
       g.dispatch({ type: 'openDoor' });
       const ev = g.state.pending[0];
-      if (ev && applyEvent(g.state.board, ev, createRng(0))) return { g, ev };
+      if (ev && ev.kind === 'mop' && applyEvent(g.state.board, ev, createRng(0))) return { g, ev };
     }
     throw new Error('no seed with a mop');
   }

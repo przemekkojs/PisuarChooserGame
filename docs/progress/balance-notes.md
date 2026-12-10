@@ -130,3 +130,6 @@ Nowy `generateBoardInfo` (generator.ts) zwraca też flagę `fallback`; `generate
 - Dwa niezmienniki „długiej krzywej” obejmują tylko medium i hard: P(poz. 30) ≤ 20% (easy: 0.250 — przy 6 pisuarach wymagałoby 1 osoby na 5 wolnych) oraz mokra podłoga na ≥ 40% plansz na poz. 15..40 (easy: 2 osoby → limit 1 efektu, od poz. 10 są to siki). Oba wynikają z limitu 6 pisuarów w easy.
 - Hard 1 ma ten sam wskaźnik trudności co easy 1 (2.00): wskaźnik liczy tylko losowy wybór i czas; hard jest trudniejszy treścią (para, chlapacz, 4 efekty) i rośnie szybciej.
 - `dynamicMax` liczy się z poziomu wewnętrznego: 2 zdarzenia od medium poz. 22 / hard poz. 14 (easy nigdy). Symulacja nie modeluje zdarzeń; zostawione bez zmian (zgodne z regułą „poziom wewnętrzny steruje wzrostem”).
+
+## Hard: all dynamic events from L1 (final-review fix)
+Hard sets `dynamicFromStart`, so mop, leave and arrive are all eligible from run level 1 (spec: "all dynamic events, unlocked from its first board"). `dynamicMax` is unchanged (internal level; 2 events from hard L14). Easy stays with none, medium keeps mop+leave at their internal-level unlocks. Balance tests pass unchanged; no threshold or knob was touched. Smelly arrivals now gate on the internal level too (hard gets them from L8).

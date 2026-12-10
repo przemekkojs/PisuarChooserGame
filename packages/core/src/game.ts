@@ -3,7 +3,7 @@ import { pickReason } from './reason';
 import type { PickReason } from './reason';
 import type { Difficulty, DynamicKind } from './difficulty';
 import type { PerkType } from './perks';
-import { levelParams, startDifficultyLevel } from './difficulty';
+import { MODES, levelParams, startDifficultyLevel } from './difficulty';
 import { generateBoard } from './generator';
 import { createRng } from './rng';
 import { evaluatePick, occupiedPenaltyMs } from './scoring';
@@ -195,7 +195,8 @@ export function createGame(opts: GameOptions): Game {
       }
       if (elapsed < ev.applyAtMs) continue;
       s.pending = s.pending.filter((p) => p !== ev);
-      const next = applyEvent(s.board, ev, rng, s.difficultyLevel);
+      // Internal level (run level + mode offset), consistent with levelParams.
+      const next = applyEvent(s.board, ev, rng, s.difficultyLevel + MODES[s.difficulty].levelOffset);
       if (next) {
         s.board = next;
         out.push({ type: 'Applied', id: ev.id, kind: ev.kind, index: ev.index, board: copyBoard(next) });

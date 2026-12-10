@@ -38,6 +38,8 @@ export interface ModeSpec {
   outOfOrder: boolean;
   floors: readonly ('wet' | 'pee')[];
   dynamic: readonly DynamicKind[];
+  /** True: every allowed dynamic kind is unlocked from run level 1 (no level gating). */
+  dynamicFromStart?: boolean;
   /**
    * Opening warm-up: free urinals are capped at startFree + floor((runLevel - 1) / freeEvery);
    * the urinals above the cap get extra (plain-budget) people. Keeps the first board
@@ -63,7 +65,7 @@ export const MODES: Record<Difficulty, ModeSpec> = {
   hard: {
     minUrinals: 12, maxUrinals: 18, levelOffset: 16,
     specials: ['smelly', 'shy', 'splasher'], pair: true, outOfOrder: true,
-    floors: ['wet', 'pee'], dynamic: ['mop', 'leave', 'arrive'],
+    floors: ['wet', 'pee'], dynamic: ['mop', 'leave', 'arrive'], dynamicFromStart: true,
     warmup: { startFree: 2, freeEvery: 2 },
   },
 };
@@ -176,7 +178,7 @@ export function levelParams(difficultyLevel: number, mode: Difficulty): LevelPar
     outOfOrder,
     wet,
     pee,
-    dynamic: DYNAMIC_KINDS.filter((k) => spec.dynamic.includes(k) && level >= LEVELS.dynamic.unlock[k]),
+    dynamic: DYNAMIC_KINDS.filter((k) => spec.dynamic.includes(k) && (spec.dynamicFromStart || level >= LEVELS.dynamic.unlock[k])),
     dynamicMax: level >= LEVELS.dynamic.secondEventLevel ? 2 : 1,
   };
 }

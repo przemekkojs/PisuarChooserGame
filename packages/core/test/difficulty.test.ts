@@ -80,6 +80,15 @@ describe('levelParams per mode', () => {
     const p = levelParams(1, 'medium');
     expect(p.people + p.outOfOrder).toBeLessThanOrEqual(p.urinals - 2);
   });
+  it('hard has every dynamic event from L1; easy none; medium mop+leave only', () => {
+    expect(levelParams(1, 'hard').dynamic).toEqual(['mop', 'leave', 'arrive']);
+    expect(levelParams(1, 'easy').dynamic).toEqual([]);
+    for (let l = 1; l <= 300; l++) {
+      expect(levelParams(l, 'easy').dynamic).toEqual([]);
+      expect(levelParams(l, 'medium').dynamic).not.toContain('arrive');
+    }
+  });
+
   it('hard unlocks every kind somewhere in 1..300', () => {
     const seen = { shy: 0, splasher: 0, pairs: 0, outOfOrder: 0, smelly: 0, wet: 0, pee: 0 };
     const dyn = new Set<string>();
