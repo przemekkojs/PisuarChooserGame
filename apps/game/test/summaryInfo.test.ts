@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLanguage } from '../src/i18n';
-import { createGame, type GameState } from '@pisuar/core';
+import { createGame, emptyInventory, type GameState } from '@pisuar/core';
 import { SUMMARY_HERO_RECT, SUMMARY_PUDDLE_RECT, summaryButtons, summaryInfo } from '../src/scene/summaryInfo';
 import { t } from '../src/i18n';
 import { GAME_HEIGHT, GAME_WIDTH } from '../src/constants';
 
 function base(): GameState {
-  const g = createGame({ seed: 3, balance: 0, records: { easy: 0, medium: 0, hard: 0 } });
+  const g = createGame({ seed: 3, balance: 0, records: { easy: 0, medium: 0, hard: 0 }, inventory: emptyInventory() });
   g.dispatch({ type: 'startGame', difficulty: 'easy' });
   return { ...g.state };
 }

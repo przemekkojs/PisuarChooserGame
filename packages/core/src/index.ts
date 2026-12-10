@@ -11,7 +11,6 @@ export { generateBoard } from './generator';
 export { SCORING } from './config';
 export { evaluatePick, timePenaltyMs, occupiedPenaltyMs } from './scoring';
 export type { PickKind } from './scoring';
-export type { PerkType } from './game';
 export { POWER_UP_IDS, SHOP, IN_RUN_MARKUP, shopPrice, bundleSaving, FREEZE_MS } from './economy';
 export type { PowerUpId, ShopItemId, ShopItem } from './economy';
 export { createGame } from './game';

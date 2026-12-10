@@ -9,18 +9,31 @@ import type { Difficulty } from '../src/difficulty';
 import { applyEvent, TELEGRAPH_MS } from '../src/events';
 import type { ScheduledEvent } from '../src/events';
 import { createRng } from '../src/rng';
+import { emptyInventory } from '../src/inventory';
+import type { Inventory } from '../src/inventory';
+import { FREEZE_MS, POWER_UP_IDS, shopPrice } from '../src/economy';
+import type { PowerUpId } from '../src/economy';
+import { hintIndices, plugsWeights } from '../src/powerUps';
 
 const NO_RECORDS: Record<Difficulty, number> = { easy: 0, medium: 0, hard: 0 };
 
-function mk(opts: { seed?: number; balance?: number; records?: Record<Difficulty, number> } = {}): Game {
+function mk(
+  opts: { seed?: number; balance?: number; records?: Record<Difficulty, number>; inventory?: Partial<Inventory> } = {},
+): Game {
   return createGame({
     seed: opts.seed ?? 42,
     balance: opts.balance ?? 0,
     records: opts.records ?? { ...NO_RECORDS },
+    inventory: { ...emptyInventory(), ...opts.inventory },
   });
 }
 
-/** Advances by solving levels (skip is not sold for now). */
+/** n of every power-up. */
+function stocked(n: number): Inventory {
+  return Object.fromEntries(POWER_UP_IDS.map((id) => [id, n])) as Inventory;
+}
+
+/** Advances by solving levels. */
 function advanceTo(g: Game, level: number): void {
   while (g.state.difficultyLevel < level) {
     g.dispatch({ type: 'openDoor' });
@@ -236,54 +249,8 @@ describe('tick', () => {
   });
 });
 
-describe('perks (temporarily not sold; replaced by shop power-ups)', () => {
-  it('skipLevel / buyPerk skip -> PerkRejected, state unchanged', () => {
-    const g = mk({ balance: 1e6 });
-    g.dispatch({ type: 'startGame', difficulty: 'easy' });
-    const before = snapshot(g);
-    expect(g.dispatch({ type: 'skipLevel' })).toEqual([{ type: 'PerkRejected', perk: 'skip' }]);
-    expect(snapshot(g)).toEqual(before);
-    g.dispatch({ type: 'openDoor' });
-    const playing = snapshot(g);
-    expect(g.dispatch({ type: 'buyPerk', perk: 'skip' })).toEqual([{ type: 'PerkRejected', perk: 'skip' }]);
-    expect(snapshot(g)).toEqual(playing);
-    expect(g.state.balance).toBe(1e6);
-  });
-
-  it('skip is ignored in LEVEL_RESULT, SUMMARY or START', () => {
-    const g = mk({ balance: 100 });
-    expect(g.dispatch({ type: 'skipLevel' })).toEqual([]);
-    g.dispatch({ type: 'startGame', difficulty: 'easy' });
-    g.dispatch({ type: 'openDoor' });
-    g.dispatch({ type: 'pickUrinal', index: bestIndex(g) });
-    const before = snapshot(g);
-    expect(g.dispatch({ type: 'skipLevel' })).toEqual([]);
-    expect(g.dispatch({ type: 'buyPerk', perk: 'skip' })).toEqual([]);
-    expect(snapshot(g)).toEqual(before);
-  });
-
-  it('continue in SUMMARY -> PerkRejected, state unchanged', () => {
-    const g = mk({ balance: 1e6 });
-    g.dispatch({ type: 'startGame', difficulty: 'easy' });
-    lose(g);
-    const before = snapshot(g);
-    expect(g.dispatch({ type: 'buyPerk', perk: 'continue' })).toEqual([
-      { type: 'PerkRejected', perk: 'continue' },
-    ]);
-    expect(snapshot(g)).toEqual(before);
-  });
-
-  it('continue is ignored outside SUMMARY', () => {
-    const g = mk({ balance: 100 });
-    g.dispatch({ type: 'startGame', difficulty: 'easy' });
-    const before = snapshot(g);
-    expect(g.dispatch({ type: 'buyPerk', perk: 'continue' })).toEqual([]);
-    expect(snapshot(g)).toEqual(before);
-  });
-});
-
 describe('level counters', () => {
-  it('solve 2, rejected skip and continue -> playerLevel 2, difficultyLevel 3', () => {
+  it('solve 2, unavailable skip and pants (none owned) -> playerLevel 2, difficultyLevel 3', () => {
     const g = mk({ balance: 1000 });
     g.dispatch({ type: 'startGame', difficulty: 'easy' });
     solveLevel(g);
@@ -293,7 +260,7 @@ describe('level counters', () => {
     g.dispatch({ type: 'skipLevel' });
     expect(g.state.difficultyLevel).toBe(3);
     lose(g);
-    g.dispatch({ type: 'buyPerk', perk: 'continue' });
+    g.dispatch({ type: 'usePowerUp', id: 'pants' });
     expect(g.state.phase).toBe('SUMMARY');
     expect(g.state.playerLevel).toBe(2);
     expect(g.state.difficultyLevel).toBe(3);
@@ -346,14 +313,18 @@ describe('record', () => {
     expect(g.state.record).toBe(3);
   });
 
-  it('skip and continue never raise the record', () => {
-    const g = mk({ balance: 1000 });
+  it('skip and pants never raise the record', () => {
+    const g = mk({ balance: 1000, inventory: { skip: 2, pants: 1 } });
     g.dispatch({ type: 'startGame', difficulty: 'easy' });
     const ev: GameEvent[] = [];
-    ev.push(...g.dispatch({ type: 'skipLevel' }));
-    ev.push(...g.dispatch({ type: 'skipLevel' }));
+    for (let k = 0; k < 2; k++) {
+      ev.push(...g.dispatch({ type: 'openDoor' }));
+      ev.push(...g.dispatch({ type: 'skipLevel' }));
+    }
+    expect(g.state.difficultyLevel).toBe(3);
     ev.push(...lose(g));
-    ev.push(...g.dispatch({ type: 'buyPerk', perk: 'continue' }));
+    ev.push(...g.dispatch({ type: 'usePowerUp', id: 'pants' }));
+    expect(g.state.phase).toBe('DOOR_CLOSED');
     ev.push(...lose(g));
     ev.push(...g.dispatch({ type: 'acknowledgeSummary' }));
     expect(ev.some((e) => e.type === 'NewRecord')).toBe(false);
@@ -389,7 +360,7 @@ describe('invalid commands', () => {
     const cases: Array<[() => void, Parameters<Game['dispatch']>[0][]]> = [
       [() => {}, [
         { type: 'openDoor' }, { type: 'pickUrinal', index: 0 }, { type: 'nextLevel' },
-        { type: 'tick', dtMs: 100 }, { type: 'acknowledgeSummary' }, { type: 'buyPerk', perk: 'continue' },
+        { type: 'tick', dtMs: 100 }, { type: 'acknowledgeSummary' }, { type: 'resume' },
       ]],
       [() => g.dispatch({ type: 'startGame', difficulty: 'easy' }), [
         { type: 'startGame', difficulty: 'easy' }, { type: 'pickUrinal', index: 0 }, { type: 'nextLevel' },
@@ -397,7 +368,7 @@ describe('invalid commands', () => {
       ]],
       [() => g.dispatch({ type: 'openDoor' }), [
         { type: 'startGame', difficulty: 'hard' }, { type: 'openDoor' }, { type: 'nextLevel' },
-        { type: 'acknowledgeSummary' }, { type: 'buyPerk', perk: 'continue' },
+        { type: 'acknowledgeSummary' }, { type: 'resume' },
       ]],
       [() => g.dispatch({ type: 'pickUrinal', index: bestIndex(g) }), [
         { type: 'startGame', difficulty: 'easy' }, { type: 'openDoor' }, { type: 'pickUrinal', index: 0 },
@@ -405,7 +376,7 @@ describe('invalid commands', () => {
       ]],
       [() => { g.dispatch({ type: 'nextLevel' }); lose(g); }, [
         { type: 'startGame', difficulty: 'easy' }, { type: 'openDoor' }, { type: 'pickUrinal', index: 0 },
-        { type: 'tick', dtMs: 100 }, { type: 'nextLevel' }, { type: 'skipLevel' },
+        { type: 'tick', dtMs: 100 }, { type: 'nextLevel' },
       ]],
     ];
     for (const [setup, cmds] of cases) {
@@ -440,7 +411,7 @@ describe('invalid commands', () => {
 
 describe('determinism', () => {
   function run(seed: number): { events: GameEvent[]; boards: unknown[] } {
-    const g = mk({ seed, balance: 1000 });
+    const g = mk({ seed, balance: 1000, inventory: stocked(1) });
     const events: GameEvent[] = [];
     const boards: unknown[] = [];
     events.push(...g.dispatch({ type: 'startGame', difficulty: 'easy' }));
@@ -448,10 +419,11 @@ describe('determinism', () => {
       boards.push(g.state.board);
       events.push(...solveLevel(g));
     }
+    events.push(...g.dispatch({ type: 'openDoor' }));
     events.push(...g.dispatch({ type: 'skipLevel' }));
     boards.push(g.state.board);
     events.push(...lose(g));
-    events.push(...g.dispatch({ type: 'buyPerk', perk: 'continue' }));
+    events.push(...g.dispatch({ type: 'usePowerUp', id: 'pants' }));
     boards.push(g.state.board);
     return { events, boards };
   }
@@ -486,7 +458,6 @@ describe('pause, resume and endRun', () => {
     const before = g.state.timeLeftMs;
     expect(g.dispatch({ type: 'tick', dtMs: 5000 })).toEqual([]);
     expect(g.dispatch({ type: 'pickUrinal', index: 0 })).toEqual([]);
-    expect(g.dispatch({ type: 'skipLevel' })).toEqual([]);
     expect(g.dispatch({ type: 'openDoor' })).toEqual([]);
     expect(g.state.timeLeftMs).toBe(before);
   });
@@ -541,10 +512,14 @@ describe('pause, resume and endRun', () => {
     expect(h.dispatch({ type: 'endRun' })).toEqual([]);
   });
 
-  it('after endRun: no continue perk; acknowledge resets endedByPlayer', () => {
-    const g = playing({ balance: 1e6 });
+  it('after endRun: no pants; acknowledge resets endedByPlayer', () => {
+    const g = playing({ balance: 1e6, inventory: { pants: 1 } });
     g.dispatch({ type: 'endRun' });
-    expect(g.dispatch({ type: 'buyPerk', perk: 'continue' })).toEqual([]);
+    expect(g.dispatch({ type: 'usePowerUp', id: 'pants' })).toEqual([
+      { type: 'PowerUpUnavailable', id: 'pants', reason: 'phase' },
+    ]);
+    expect(g.state.inventory.pants).toBe(1);
+    expect(g.state.phase).toBe('SUMMARY');
     expect(g.state.balance).toBe(1e6);
     g.dispatch({ type: 'acknowledgeSummary' });
     expect(g.state.phase).toBe('START');
@@ -835,5 +810,371 @@ describe('mode-aware boards', () => {
       g.dispatch({ type: 'pickUrinal', index: bestIndex(g) });
       g.dispatch({ type: 'nextLevel' });
     }
+  });
+});
+
+describe('power-ups', () => {
+  /** A PLAYING game (mode `mode`) whose current board satisfies `want`, searched over seeds and levels. */
+  function findPlaying(
+    want: (g: Game) => boolean,
+    opts: { mode?: Difficulty; inventory?: Partial<Inventory>; balance?: number; maxLevel?: number } = {},
+  ): Game {
+    for (let seed = 1; seed <= 300; seed++) {
+      const g = mk({ seed, inventory: opts.inventory ?? stocked(1), balance: opts.balance ?? 0 });
+      g.dispatch({ type: 'startGame', difficulty: opts.mode ?? 'hard' });
+      for (let n = 0; n < (opts.maxLevel ?? 30); n++) {
+        g.dispatch({ type: 'openDoor' });
+        if (want(g)) return g;
+        g.dispatch({ type: 'pickUrinal', index: bestIndex(g) });
+        g.dispatch({ type: 'nextLevel' });
+      }
+    }
+    throw new Error('no matching board');
+  }
+
+  function playing(inventory: Partial<Inventory> = stocked(1), balance = 0): Game {
+    const g = mk({ inventory, balance });
+    g.dispatch({ type: 'startGame', difficulty: 'easy' });
+    g.dispatch({ type: 'openDoor' });
+    return g;
+  }
+
+  const BOARD_IDS: PowerUpId[] = ['hint', 'plugs', 'mop', 'cleaner', 'freeze1', 'freeze2', 'freeze3'];
+
+  it('starts with the injected inventory and a clean per-board state', () => {
+    const g = mk({ inventory: { hint: 2 } });
+    expect(g.state.inventory).toEqual({ ...emptyInventory(), hint: 2 });
+    expect(g.state.usedThisBoard).toEqual([]);
+    expect(g.state.frozenMs).toBe(0);
+    expect(g.state.hint).toBeNull();
+    expect(g.state.plugs).toBe(false);
+  });
+
+  it('each board power-up is usable once per board; a second use -> used, nothing consumed', () => {
+    const g = playing(stocked(2));
+    for (const id of BOARD_IDS) {
+      expect(g.dispatch({ type: 'usePowerUp', id })[0]).toEqual({ type: 'PowerUpUsed', id });
+      expect(g.state.inventory[id]).toBe(1);
+      expect(g.dispatch({ type: 'usePowerUp', id })).toEqual([{ type: 'PowerUpUnavailable', id, reason: 'used' }]);
+      expect(g.state.inventory[id]).toBe(1);
+    }
+    expect([...g.state.usedThisBoard].sort()).toEqual([...BOARD_IDS].sort());
+  });
+
+  it('once-per-board resets on a new board', () => {
+    const g = playing(stocked(2));
+    for (const id of BOARD_IDS) g.dispatch({ type: 'usePowerUp', id });
+    g.dispatch({ type: 'pickUrinal', index: g.state.board.findIndex((s) => !s.occupant) });
+    g.dispatch({ type: 'nextLevel' });
+    expect(g.state.usedThisBoard).toEqual([]);
+    expect(g.state.hint).toBeNull();
+    expect(g.state.plugs).toBe(false);
+    expect(g.state.frozenMs).toBe(0);
+    g.dispatch({ type: 'openDoor' });
+    for (const id of BOARD_IDS) expect(g.dispatch({ type: 'usePowerUp', id })[0]).toEqual({ type: 'PowerUpUsed', id });
+    for (const id of BOARD_IDS) expect(g.state.inventory[id]).toBe(0);
+  });
+
+  it('0 owned -> none, state unchanged', () => {
+    const g = playing(emptyInventory());
+    const before = snapshot(g);
+    for (const id of [...BOARD_IDS, 'skip'] as PowerUpId[]) {
+      expect(g.dispatch({ type: 'usePowerUp', id })).toEqual([{ type: 'PowerUpUnavailable', id, reason: 'none' }]);
+    }
+    expect(snapshot(g)).toEqual(before);
+  });
+
+  it('wrong phase (START, DOOR_CLOSED, LEVEL_RESULT, SUMMARY, paused) -> phase, nothing consumed', () => {
+    const g = mk({ inventory: stocked(1) });
+    const check = (ids: PowerUpId[]): void => {
+      const before = snapshot(g);
+      for (const id of ids) {
+        expect(g.dispatch({ type: 'usePowerUp', id })).toEqual([{ type: 'PowerUpUnavailable', id, reason: 'phase' }]);
+      }
+      expect(snapshot(g)).toEqual(before);
+    };
+    const all = [...POWER_UP_IDS];
+    check(all);
+    g.dispatch({ type: 'startGame', difficulty: 'easy' });
+    check(all);
+    g.dispatch({ type: 'openDoor' });
+    check(['pants']);
+    g.dispatch({ type: 'pause' });
+    check(all);
+    g.dispatch({ type: 'resume' });
+    g.dispatch({ type: 'pickUrinal', index: bestIndex(g) });
+    check(all);
+    g.dispatch({ type: 'endRun' });
+    check(all); // ended by the player: no pants
+  });
+
+  it('hint sets state.hint to hintIndices of the board', () => {
+    const g = playing();
+    const board = g.state.board;
+    g.dispatch({ type: 'usePowerUp', id: 'hint' });
+    expect(g.state.hint).toEqual(hintIndices(board, 'easy'));
+  });
+
+  it('hint on a medium board with 2 free urinals shows 2', () => {
+    const g = findPlaying((x) => x.state.board.filter((s) => !s.occupant).length === 2, { mode: 'medium' });
+    expect(g.dispatch({ type: 'usePowerUp', id: 'hint' })).toEqual([{ type: 'PowerUpUsed', id: 'hint' }]);
+    expect(g.state.hint).toHaveLength(2);
+  });
+
+  it('skip moves to the next board without score change', () => {
+    const g = playing({ skip: 1 }, 100);
+    const lvl = g.state.difficultyLevel;
+    const evs = g.dispatch({ type: 'usePowerUp', id: 'skip' });
+    expect(evs.map((e) => e.type)).toEqual(['PowerUpUsed', 'LevelStarted']);
+    expect(evs[0]).toEqual({ type: 'PowerUpUsed', id: 'skip' });
+    expect(g.state.phase).toBe('DOOR_CLOSED');
+    expect(g.state.difficultyLevel).toBe(lvl + 1);
+    expect(g.state.playerLevel).toBe(0);
+    expect(g.state.balance).toBe(100);
+    expect(g.state.inventory.skip).toBe(0);
+    expect(g.state.usedThisBoard).toEqual([]);
+  });
+
+  it('skipLevel is an alias of usePowerUp skip', () => {
+    const a = playing({ skip: 1 });
+    const b = playing({ skip: 1 });
+    expect(a.dispatch({ type: 'skipLevel' })).toEqual(b.dispatch({ type: 'usePowerUp', id: 'skip' }));
+    expect(snapshot(a)).toEqual(snapshot(b));
+    expect(a.dispatch({ type: 'skipLevel' })).toEqual([{ type: 'PowerUpUnavailable', id: 'skip', reason: 'phase' }]);
+  });
+
+  it('pants on the peed summary continues on the next board', () => {
+    const g = mk({ inventory: { pants: 1 } });
+    g.dispatch({ type: 'startGame', difficulty: 'easy' });
+    solveLevel(g);
+    lose(g);
+    const lvl = g.state.difficultyLevel;
+    const evs = g.dispatch({ type: 'usePowerUp', id: 'pants' });
+    expect(evs.map((e) => e.type)).toEqual(['PowerUpUsed', 'Continued', 'LevelStarted']);
+    expect(g.state.phase).toBe('DOOR_CLOSED');
+    expect(g.state.playerLevel).toBe(1);
+    expect(g.state.difficultyLevel).toBe(lvl + 1);
+    expect(g.state.inventory.pants).toBe(0);
+    lose(g);
+    expect(g.dispatch({ type: 'usePowerUp', id: 'pants' })).toEqual([
+      { type: 'PowerUpUnavailable', id: 'pants', reason: 'none' },
+    ]);
+  });
+
+  it('no pants: buy one on the summary at the in-run price, then use it', () => {
+    const price = shopPrice('pants', true);
+    const g = mk({ balance: price });
+    g.dispatch({ type: 'startGame', difficulty: 'easy' });
+    lose(g);
+    expect(g.dispatch({ type: 'buy', id: 'pants' })).toEqual([{ type: 'Bought', id: 'pants', price }]);
+    expect(g.state.balance).toBe(0);
+    expect(g.dispatch({ type: 'usePowerUp', id: 'pants' }).map((e) => e.type)).toEqual([
+      'PowerUpUsed', 'Continued', 'LevelStarted',
+    ]);
+  });
+
+  describe('freeze', () => {
+    const elapsed = (g: Game) => g.state.levelTimeMs - g.state.timeLeftMs;
+    /** PLAYING hard game with one applicable pending event, ticked to 100 ms before it applies. */
+    function nearEvent(inventory: Partial<Inventory> = stocked(1)): { g: Game; ev: ScheduledEvent } {
+      const g = findPlaying(
+        (x) => {
+          const e = x.state.pending[0];
+          return !!e && !!applyEvent(x.state.board, e, createRng(0), x.state.difficultyLevel) && x.state.levelTimeMs > 6000;
+        },
+        { inventory },
+      );
+      const ev = g.state.pending[0]!;
+      g.dispatch({ type: 'tick', dtMs: ev.applyAtMs - 100 - elapsed(g) });
+      expect(g.state.pending[0]!.telegraphed).toBe(true);
+      return { g, ev };
+    }
+
+    it('freeze2: 5000 ms of ticks keep timeLeftMs and the pending event, then FreezeEnded', () => {
+      const { g, ev } = nearEvent();
+      const time = g.state.timeLeftMs;
+      const board = g.state.board;
+      expect(g.dispatch({ type: 'usePowerUp', id: 'freeze2' })).toEqual([{ type: 'PowerUpUsed', id: 'freeze2' }]);
+      expect(g.state.frozenMs).toBe(FREEZE_MS.freeze2);
+      for (let k = 0; k < 49; k++) expect(g.dispatch({ type: 'tick', dtMs: 100 })).toEqual([]);
+      expect(g.state.timeLeftMs).toBe(time);
+      expect(g.state.board).toEqual(board);
+      expect(g.state.pending).toEqual([{ ...ev, telegraphed: true }]);
+      expect(g.dispatch({ type: 'tick', dtMs: 100 })).toEqual([{ type: 'FreezeEnded' }]);
+      expect(g.state.frozenMs).toBe(0);
+      expect(g.state.timeLeftMs).toBe(time);
+      // Delayed, not lost: applies after the remaining 100 ms of unfrozen time.
+      expect(g.dispatch({ type: 'tick', dtMs: 100 }).map((e) => e.type)).toEqual(['Applied']);
+      expect(g.state.timeLeftMs).toBe(time - 100);
+    });
+
+    it('freeze1 + freeze3 stack to 13000 ms', () => {
+      const g = playing();
+      g.dispatch({ type: 'tick', dtMs: 0 });
+      const time = g.state.timeLeftMs;
+      g.dispatch({ type: 'usePowerUp', id: 'freeze1' });
+      g.dispatch({ type: 'usePowerUp', id: 'freeze3' });
+      expect(g.state.frozenMs).toBe(13000);
+      expect(g.dispatch({ type: 'tick', dtMs: 12900 })).toEqual([]);
+      expect(g.state.timeLeftMs).toBe(time);
+      expect(g.dispatch({ type: 'tick', dtMs: 100 })).toEqual([{ type: 'FreezeEnded' }]);
+      expect(g.state.timeLeftMs).toBe(time);
+    });
+
+    it('a tick spanning the end of a freeze counts only the unfrozen part', () => {
+      const g = playing();
+      const time = g.state.timeLeftMs;
+      g.dispatch({ type: 'usePowerUp', id: 'freeze1' });
+      expect(g.dispatch({ type: 'tick', dtMs: 3500 })).toEqual([{ type: 'FreezeEnded' }]);
+      expect(g.state.timeLeftMs).toBe(time - 500);
+    });
+
+    it('a telegraph due during the freeze waits until after it, with full warning', () => {
+      const g = findPlaying((x) => {
+        const e = x.state.pending[0];
+        return !!e && e.telegraphAtMs >= 1000 && !!applyEvent(x.state.board, e, createRng(0), x.state.difficultyLevel);
+      });
+      const ev = g.state.pending[0]!;
+      g.dispatch({ type: 'tick', dtMs: ev.telegraphAtMs - 100 - elapsed(g) });
+      g.dispatch({ type: 'usePowerUp', id: 'freeze3' });
+      expect(g.dispatch({ type: 'tick', dtMs: 10000 })).toEqual([{ type: 'FreezeEnded' }]);
+      expect(g.state.pending[0]!.telegraphed).toBe(false);
+      expect(g.dispatch({ type: 'tick', dtMs: 100 }).map((e) => e.type)).toEqual(['Telegraphed']);
+      expect(g.dispatch({ type: 'tick', dtMs: TELEGRAPH_MS - 100 })).toEqual([]);
+      expect(g.dispatch({ type: 'tick', dtMs: 100 }).map((e) => e.type)).toEqual(['Applied']);
+    });
+
+    it('an occupied-tap penalty during a freeze costs time but applies no event until the freeze ends', () => {
+      const { g } = nearEvent();
+      g.dispatch({ type: 'usePowerUp', id: 'freeze1' });
+      const time = g.state.timeLeftMs;
+      const pen = (i: number) => occupiedPenaltyMs(g.state.board, i, g.state.levelTimeMs);
+      const index = g.state.board
+        .flatMap((x, i) => (x.occupant ? [i] : []))
+        .reduce((a, b) => (pen(b) < pen(a) ? b : a));
+      const penaltyMs = pen(index);
+      expect(penaltyMs).toBeGreaterThan(0);
+      expect(penaltyMs).toBeLessThan(time);
+      const evs = g.dispatch({ type: 'pickUrinal', index });
+      expect(evs.map((e) => e.type)).toEqual(['PickedOccupied']);
+      expect(g.state.timeLeftMs).toBe(time - penaltyMs);
+      expect(g.state.pending).toHaveLength(1);
+      expect(g.dispatch({ type: 'tick', dtMs: 3000 }).map((e) => e.type)).toEqual(['FreezeEnded', 'Applied']);
+    });
+
+    it('the player may pick during a freeze; the freeze ends with the board', () => {
+      const g = playing();
+      g.dispatch({ type: 'usePowerUp', id: 'freeze2' });
+      const evs = g.dispatch({ type: 'pickUrinal', index: bestIndex(g) });
+      expect(evs.map((e) => e.type)).toEqual(['PickedBest', 'NewRecord', 'FreezeEnded']);
+      expect(g.state.phase).toBe('LEVEL_RESULT');
+      expect(g.state.frozenMs).toBe(0);
+    });
+  });
+
+  it('mop clears wet floors and cancels a pending mop event', () => {
+    const g = findPlaying((x) =>
+      x.state.board.some((s) => s.floor === 'wet') && x.state.pending.some((e) => e.kind === 'mop'),
+    );
+    const mopEv = g.state.pending.find((e) => e.kind === 'mop')!;
+    const others = g.state.pending.filter((e) => e.kind !== 'mop');
+    const before = g.state.board;
+    const evs = g.dispatch({ type: 'usePowerUp', id: 'mop' });
+    expect(evs).toEqual([{ type: 'PowerUpUsed', id: 'mop' }, { type: 'Cancelled', id: mopEv.id }]);
+    expect(g.state.board.some((s) => s.floor === 'wet')).toBe(false);
+    expect(g.state.board.map((s) => s.occupant)).toEqual(before.map((s) => s.occupant));
+    expect(g.state.pending).toEqual(others);
+    // The board is still playable after the event would have applied.
+    const ticks = g.dispatch({ type: 'tick', dtMs: mopEv.applyAtMs + 100 - (g.state.levelTimeMs - g.state.timeLeftMs) });
+    expect(ticks.some((e) => (e.type === 'Applied' || e.type === 'Cancelled') && e.id === mopEv.id)).toBe(false);
+    expect(g.state.board.some((s, i) => i === mopEv.index && s.floor === 'wet')).toBe(false);
+  });
+
+  it('cleaner = plugs + mop', () => {
+    const g = findPlaying((x) => x.state.board.some((s) => s.floor === 'wet'));
+    g.dispatch({ type: 'usePowerUp', id: 'cleaner' });
+    expect(g.state.plugs).toBe(true);
+    expect(g.state.board.some((s) => s.floor === 'wet')).toBe(false);
+    expect(g.state.usedThisBoard).toEqual(['cleaner']);
+  });
+
+  it('plugs: best, score and reason use plugsWeights on a smelly-neighbour board', () => {
+    const w = plugsWeights();
+    const g = findPlaying((x) => {
+      const b = x.state.board;
+      const plain = bestIndices(b);
+      return b.some((s) => s.occupant?.kind === 'smelly') && bestIndices(b, w).some((i) => !plain.includes(i));
+    });
+    const board = g.state.board;
+    const plugBest = bestIndices(board, w);
+    const target = plugBest.find((i) => !bestIndices(board).includes(i))!;
+    expect(g.dispatch({ type: 'usePowerUp', id: 'plugs' })).toEqual([{ type: 'PowerUpUsed', id: 'plugs' }]);
+    expect(g.state.plugs).toBe(true);
+    const balance = g.state.balance;
+    const evs = g.dispatch({ type: 'pickUrinal', index: target });
+    expect(evs[0]).toEqual({ type: 'PickedBest', index: target, best: plugBest });
+    expect(g.state.balance).toBe(balance + evaluatePick(board, target, w).delta);
+  });
+
+  it('plugs: a worse pick reports the reason under plugsWeights', () => {
+    const w = plugsWeights();
+    const g = findPlaying((x) => {
+      const b = x.state.board;
+      const best = bestIndices(b, w);
+      return b.some((s, i) => !s.occupant && !best.includes(i) && pickReason(b, i, w) !== pickReason(b, i));
+    });
+    const board = g.state.board;
+    const best = bestIndices(board, w);
+    const i = board.findIndex((s, k) => !s.occupant && !best.includes(k) && pickReason(board, k, w) !== pickReason(board, k));
+    g.dispatch({ type: 'usePowerUp', id: 'plugs' });
+    const e = evaluatePick(board, i, w);
+    expect(g.dispatch({ type: 'pickUrinal', index: i })[0]).toEqual({
+      type: 'PickedWorse', index: i, best, lost: -e.delta, reason: pickReason(board, i, w),
+    });
+  });
+
+  describe('buy', () => {
+    it('in START at the shop price', () => {
+      const g = mk({ balance: 1000 });
+      expect(g.dispatch({ type: 'buy', id: 'hint' })).toEqual([{ type: 'Bought', id: 'hint', price: 50 }]);
+      expect(g.state.balance).toBe(950);
+      expect(g.state.inventory.hint).toBe(1);
+    });
+
+    it('in-run charges 1.5x (also while paused and on the level result)', () => {
+      const g = playing(emptyInventory(), 1000);
+      expect(g.dispatch({ type: 'buy', id: 'hint' })).toEqual([{ type: 'Bought', id: 'hint', price: 75 }]);
+      expect(g.state.balance).toBe(925);
+      g.dispatch({ type: 'pause' });
+      expect(g.dispatch({ type: 'buy', id: 'freeze1' })).toEqual([{ type: 'Bought', id: 'freeze1', price: 75 }]);
+      g.dispatch({ type: 'resume' });
+      g.dispatch({ type: 'pickUrinal', index: bestIndex(g) });
+      expect(g.state.phase).toBe('LEVEL_RESULT');
+      expect(g.dispatch({ type: 'buy', id: 'freeze2' })).toEqual([{ type: 'Bought', id: 'freeze2', price: 150 }]);
+      expect(g.state.inventory.hint).toBe(1);
+      expect(g.state.inventory.freeze1).toBe(1);
+    });
+
+    it('starter adds its contents', () => {
+      const g = mk({ balance: 700 });
+      g.dispatch({ type: 'buy', id: 'starter' });
+      expect(g.state.inventory).toEqual({ ...emptyInventory(), skip: 1, pants: 1, freeze1: 1, hint: 1 });
+      expect(g.state.balance).toBe(0);
+    });
+
+    it('short of coins -> BuyDenied, state unchanged', () => {
+      const g = playing(emptyInventory(), 10);
+      const before = snapshot(g);
+      expect(g.dispatch({ type: 'buy', id: 'skip' })).toEqual([{ type: 'BuyDenied', id: 'skip', price: 375 }]);
+      expect(snapshot(g)).toEqual(before);
+    });
+
+    it('state.inventory is a copy', () => {
+      const g = mk({ inventory: { hint: 1 } });
+      (g.state.inventory as Inventory).hint = 9;
+      (g.state.usedThisBoard as PowerUpId[]).push('hint');
+      expect(g.state.inventory.hint).toBe(1);
+      expect(g.state.usedThisBoard).toEqual([]);
+    });
   });
 });

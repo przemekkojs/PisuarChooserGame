@@ -8,7 +8,7 @@ describe('cueForEvent', () => {
     expect(cueForEvent('PickedWorse')).toBe('displeasure');
     expect(cueForEvent('PickedOccupied')).toBe('pickOccupied');
     expect(cueForEvent('TimedOut')).toBe('peedSting');
-    expect(cueForEvent('PerkBought')).toBe('perk');
+    expect(cueForEvent('Bought')).toBe('perk');
   });
   it('is silent for the rest', () => {
     for (const t of ['LevelStarted', 'Telegraphed', 'Applied', 'Paused', 'RunEnded', 'NewRecord', 'x']) {

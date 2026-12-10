@@ -204,7 +204,9 @@ export class GameScene extends Phaser.Scene {
     this.summary = new SummaryOverlay(this, {
       onContinue: () => {
         audio.playCue('btnYellow');
-        this.dispatch({ type: 'buyPerk', perk: 'continue' });
+        // Owned pants are used; otherwise one is bought at the in-run price first.
+        if (this.run.state.inventory.pants === 0) this.dispatch({ type: 'buy', id: 'pants' });
+        if (this.run.state.inventory.pants > 0) this.dispatch({ type: 'usePowerUp', id: 'pants' });
       },
       onOk: () => {
         audio.playCue('btnGreen');
@@ -407,14 +409,14 @@ export class GameScene extends Phaser.Scene {
           this.clearMarkers();
           this.showOverlay(this.summary, s);
           break;
-        case 'PerkBought':
+        case 'Bought':
           this.say(`−${ev.price}`, PALETTE.textDim);
           break;
         case 'NewRecord':
           // Shown in the summary ("Rekord: N"); a mid-run banner can come later.
           break;
         default:
-          // PerkRejected: buttons are greyed out when unaffordable.
+          // BuyDenied / PowerUpUnavailable: buttons are greyed out when unusable.
           break;
       }
     }

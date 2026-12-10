@@ -1,5 +1,6 @@
 import {
   createGame,
+  emptyInventory,
   type Difficulty,
   type Game,
   type GameEvent,
@@ -36,7 +37,7 @@ export interface SessionDeps {
 }
 
 /** Events after which the balance may differ from the saved one. */
-const BALANCE_EVENTS = new Set<GameEvent['type']>(['PickedBest', 'PickedWorse', 'PerkBought']);
+const BALANCE_EVENTS = new Set<GameEvent['type']>(['PickedBest', 'PickedWorse', 'Bought']);
 
 export function createSession(deps: SessionDeps): Session {
   let saved: Saved = { balance: 0, records: { easy: 0, medium: 0, hard: 0 } };
@@ -69,7 +70,13 @@ export function createSession(deps: SessionDeps): Session {
     },
 
     newGame(d) {
-      const game = createGame({ seed: deps.seed(), balance: saved.balance, records: { ...saved.records } });
+      const game = createGame({
+        seed: deps.seed(),
+        balance: saved.balance,
+        records: { ...saved.records },
+        // Not persisted yet (storage task).
+        inventory: emptyInventory(),
+      });
       game.dispatch({ type: 'startGame', difficulty: d });
       return game;
     },

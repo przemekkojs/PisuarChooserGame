@@ -12,7 +12,5 @@ export function pauseLines(s: Readonly<GameState>): string[] {
   return [
     t('pause.difficulty', { value: difficultyLabel(s.difficulty) }),
     t('pause.timeLeft', { t: formatTime(s.timeLeftMs) }),
-    t('pause.skips', { n: s.perkUses.skip }),
-    t('pause.continues', { n: s.perkUses.continue }),
   ];
 }

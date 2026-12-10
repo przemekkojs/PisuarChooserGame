@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createGame, type Difficulty, type GameEvent, type GameState } from '@pisuar/core';
+import { createGame, emptyInventory, type Difficulty, type GameEvent, type GameState } from '@pisuar/core';
 import { createSession } from '../src/session';
 import type { Saved, Storage } from '../src/storage';
 import type { PlatformServices } from '../src/ports';
@@ -46,14 +46,14 @@ function fakePlatform(reject = false) {
 
 /** A real state snapshot with the given balance (other fields do not matter here). */
 function stateWith(balance: number, difficulty: Difficulty = 'easy'): GameState {
-  const g = createGame({ seed: 1, balance, records: ZERO.records });
+  const g = createGame({ seed: 1, balance, records: ZERO.records, inventory: emptyInventory() });
   g.dispatch({ type: 'startGame', difficulty });
   return { ...g.state };
 }
 
 const ev = {
   best: { type: 'PickedBest', best: [0] } as GameEvent,
-  perk: { type: 'PerkBought', perk: 'continue', price: 10 } as GameEvent,
+  perk: { type: 'Bought', id: 'pants', price: 10 } as GameEvent,
   record: (difficulty: Difficulty, level: number): GameEvent => ({
     type: 'NewRecord',
     difficulty,
@@ -100,7 +100,7 @@ describe('session', () => {
     expect(s.getRecords().medium).toBe(7);
   });
 
-  it('saves the balance after PickedBest and PerkBought', async () => {
+  it('saves the balance after PickedBest and Bought', async () => {
     const st = fakeStorage();
     const s = createSession({ storage: st.storage, platform: fakePlatform().platform, seed: () => 1 });
     await s.init();

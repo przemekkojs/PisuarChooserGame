@@ -59,7 +59,7 @@ export function cueForEvent(type: string): Cue | null {
     case 'PickedWorse': return 'displeasure';
     case 'PickedOccupied': return 'pickOccupied';
     case 'TimedOut': return 'peedSting';
-    case 'PerkBought': return 'perk';
+    case 'Bought': return 'perk';
     default: return null;
   }
 }
