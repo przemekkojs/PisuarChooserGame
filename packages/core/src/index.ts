@@ -20,3 +20,6 @@ export { planEvents, applyEvent, TELEGRAPH_MS } from './events';
 export type { ScheduledEvent } from './events';
 export { pickReason } from './reason';
 export type { PickReason } from './reason';
+export { emptyInventory, buyItem } from './inventory';
+export type { Inventory } from './inventory';
+export { hintIndices, plugsWeights, mopBoard } from './powerUps';
