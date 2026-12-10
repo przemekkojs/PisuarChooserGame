@@ -20,6 +20,15 @@ function mk(opts: { seed?: number; balance?: number; records?: Record<Difficulty
   });
 }
 
+/** Advances by solving levels (skip is not sold for now). */
+function advanceTo(g: Game, level: number): void {
+  while (g.state.difficultyLevel < level) {
+    g.dispatch({ type: 'openDoor' });
+    g.dispatch({ type: 'pickUrinal', index: bestIndices(g.state.board)[0]! });
+    g.dispatch({ type: 'nextLevel' });
+  }
+}
+
 function bestIndex(g: Game): number {
   return bestIndices(g.state.board)[0]!;
 }
@@ -85,7 +94,7 @@ describe('full flow', () => {
     expect(e3).toEqual([{ type: 'PickedBest', index: best[0]!, best }, { type: 'NewRecord', difficulty: 'easy', level: 1 }]);
     expect(g.state.phase).toBe('LEVEL_RESULT');
     expect(g.state.playerLevel).toBe(1);
-    expect(g.state.balance).toBe(10);
+    expect(g.state.balance).toBe(20);
     expect(g.state.difficultyLevel).toBe(1);
 
     const e4 = g.dispatch({ type: 'nextLevel' });
@@ -227,39 +236,21 @@ describe('tick', () => {
   });
 });
 
-describe('perks', () => {
-  it('skip: price 10 then 20, playerLevel unchanged, difficulty +1, -> DOOR_CLOSED', () => {
-    const g = mk({ balance: 100 });
-    g.dispatch({ type: 'startGame', difficulty: 'easy' });
-    const e1 = g.dispatch({ type: 'skipLevel' });
-    expect(e1).toEqual([
-      { type: 'PerkBought', perk: 'skip', price: 10 },
-      { type: 'LevelStarted', board: g.state.board, timeMs: levelParams(2, 'easy').timeMs },
-    ]);
-    expect(g.state.balance).toBe(90);
-    expect(g.state.playerLevel).toBe(0);
-    expect(g.state.difficultyLevel).toBe(2);
-    expect(g.state.phase).toBe('DOOR_CLOSED');
-    expect(g.state.perkUses.skip).toBe(1);
-
-    g.dispatch({ type: 'openDoor' });
-    const e2 = g.dispatch({ type: 'buyPerk', perk: 'skip' }); // alias, from PLAYING
-    expect(e2[0]).toEqual({ type: 'PerkBought', perk: 'skip', price: 20 });
-    expect(g.state.balance).toBe(70);
-    expect(g.state.difficultyLevel).toBe(3);
-    expect(g.state.phase).toBe('DOOR_CLOSED');
-    expect(g.state.perkUses.skip).toBe(2);
-  });
-
-  it('skip with too little balance -> PerkRejected, state unchanged', () => {
-    const g = mk({ balance: 9 });
+describe('perks (temporarily not sold; replaced by shop power-ups)', () => {
+  it('skipLevel / buyPerk skip -> PerkRejected, state unchanged', () => {
+    const g = mk({ balance: 1e6 });
     g.dispatch({ type: 'startGame', difficulty: 'easy' });
     const before = snapshot(g);
     expect(g.dispatch({ type: 'skipLevel' })).toEqual([{ type: 'PerkRejected', perk: 'skip' }]);
     expect(snapshot(g)).toEqual(before);
+    g.dispatch({ type: 'openDoor' });
+    const playing = snapshot(g);
+    expect(g.dispatch({ type: 'buyPerk', perk: 'skip' })).toEqual([{ type: 'PerkRejected', perk: 'skip' }]);
+    expect(snapshot(g)).toEqual(playing);
+    expect(g.state.balance).toBe(1e6);
   });
 
-  it('skip is not allowed in LEVEL_RESULT, SUMMARY or START', () => {
+  it('skip is ignored in LEVEL_RESULT, SUMMARY or START', () => {
     const g = mk({ balance: 100 });
     expect(g.dispatch({ type: 'skipLevel' })).toEqual([]);
     g.dispatch({ type: 'startGame', difficulty: 'easy' });
@@ -271,44 +262,8 @@ describe('perks', () => {
     expect(snapshot(g)).toEqual(before);
   });
 
-  it('continue: price 15 then 30, playerLevel unchanged, difficulty +1, full time', () => {
-    const g = mk({ balance: 100 });
-    g.dispatch({ type: 'startGame', difficulty: 'easy' });
-    lose(g);
-    expect(g.state.balance).toBe(100); // loss does not take balance
-    const e1 = g.dispatch({ type: 'buyPerk', perk: 'continue' });
-    expect(e1).toEqual([
-      { type: 'PerkBought', perk: 'continue', price: 15 },
-      { type: 'LevelStarted', board: g.state.board, timeMs: levelParams(2, 'easy').timeMs },
-    ]);
-    expect(g.state.phase).toBe('DOOR_CLOSED');
-    expect(g.state.balance).toBe(85);
-    expect(g.state.playerLevel).toBe(0);
-    expect(g.state.difficultyLevel).toBe(2);
-    expect(g.state.timeLeftMs).toBe(levelParams(2, 'easy').timeMs);
-
-    lose(g);
-    const e2 = g.dispatch({ type: 'buyPerk', perk: 'continue' });
-    expect(e2[0]).toEqual({ type: 'PerkBought', perk: 'continue', price: 30 });
-    expect(g.state.balance).toBe(55);
-    expect(g.state.difficultyLevel).toBe(3);
-    expect(g.state.perkUses.continue).toBe(2);
-  });
-
-  it('continue keeps hard mode: board stays in 12-18 urinals', () => {
-    const g = mk({ balance: 100 });
-    g.dispatch({ type: 'startGame', difficulty: 'hard' });
-    lose(g);
-    g.dispatch({ type: 'buyPerk', perk: 'continue' });
-    expect(g.state.difficulty).toBe('hard');
-    expect(g.state.difficultyLevel).toBe(2);
-    expect(g.state.board.length).toBeGreaterThanOrEqual(12);
-    expect(g.state.board.length).toBeLessThanOrEqual(18);
-    expect(g.state.board.length).toBe(levelParams(2, 'hard').urinals);
-  });
-
-  it('continue with too little balance -> PerkRejected, state unchanged', () => {
-    const g = mk({ balance: 14 });
+  it('continue in SUMMARY -> PerkRejected, state unchanged', () => {
+    const g = mk({ balance: 1e6 });
     g.dispatch({ type: 'startGame', difficulty: 'easy' });
     lose(g);
     const before = snapshot(g);
@@ -318,32 +273,17 @@ describe('perks', () => {
     expect(snapshot(g)).toEqual(before);
   });
 
-  it('continue is only allowed in SUMMARY', () => {
+  it('continue is ignored outside SUMMARY', () => {
     const g = mk({ balance: 100 });
     g.dispatch({ type: 'startGame', difficulty: 'easy' });
     const before = snapshot(g);
     expect(g.dispatch({ type: 'buyPerk', perk: 'continue' })).toEqual([]);
     expect(snapshot(g)).toEqual(before);
   });
-
-  it('perkUses are reset by a new game', () => {
-    const g = mk({ balance: 1000 });
-    g.dispatch({ type: 'startGame', difficulty: 'easy' });
-    g.dispatch({ type: 'skipLevel' });
-    lose(g);
-    g.dispatch({ type: 'buyPerk', perk: 'continue' });
-    lose(g);
-    expect(g.state.perkUses).toEqual({ skip: 1, continue: 1 });
-    g.dispatch({ type: 'acknowledgeSummary' });
-    expect(g.state.phase).toBe('START');
-    g.dispatch({ type: 'startGame', difficulty: 'easy' });
-    expect(g.state.perkUses).toEqual({ skip: 0, continue: 0 });
-    expect(g.dispatch({ type: 'skipLevel' })[0]).toEqual({ type: 'PerkBought', perk: 'skip', price: 10 });
-  });
 });
 
 describe('level counters', () => {
-  it('solve 2, skip once, lose, continue twice -> playerLevel 2, difficultyLevel 1+2+1+2 = 6', () => {
+  it('solve 2, rejected skip and continue -> playerLevel 2, difficultyLevel 3', () => {
     const g = mk({ balance: 1000 });
     g.dispatch({ type: 'startGame', difficulty: 'easy' });
     solveLevel(g);
@@ -351,14 +291,13 @@ describe('level counters', () => {
     expect(g.state.playerLevel).toBe(2);
     expect(g.state.difficultyLevel).toBe(3);
     g.dispatch({ type: 'skipLevel' });
-    expect(g.state.difficultyLevel).toBe(4);
+    expect(g.state.difficultyLevel).toBe(3);
     lose(g);
     g.dispatch({ type: 'buyPerk', perk: 'continue' });
-    lose(g);
-    g.dispatch({ type: 'buyPerk', perk: 'continue' });
+    expect(g.state.phase).toBe('SUMMARY');
     expect(g.state.playerLevel).toBe(2);
-    expect(g.state.difficultyLevel).toBe(6);
-    expect(g.state.levelTimeMs).toBe(levelParams(6, 'easy').timeMs);
+    expect(g.state.difficultyLevel).toBe(3);
+    expect(g.state.levelTimeMs).toBe(levelParams(3, 'easy').timeMs);
   });
 
   it("startGame('hard') starts at difficultyLevel 1", () => {
@@ -762,17 +701,13 @@ describe('dynamic events (mop)', () => {
     expect(g.state.pending).toEqual([]);
   });
 
-  it('a free pick, nextLevel, skipLevel, endRun and timeout clear pending without Cancelled', () => {
+  it('a free pick, nextLevel, endRun and timeout clear pending without Cancelled', () => {
     const picked = withMop().g;
     const p = picked.dispatch({ type: 'pickUrinal', index: bestIndex(picked) });
     expect(picked.state.pending).toEqual([]);
     expect(hasCancelled(p)).toBe(false);
     expect(hasCancelled(picked.dispatch({ type: 'nextLevel' }))).toBe(false);
     expect(picked.state.pending).toEqual([]);
-
-    const skipped = withMop(1000).g;
-    expect(hasCancelled(skipped.dispatch({ type: 'skipLevel' }))).toBe(false);
-    expect(skipped.state.pending).toEqual([]);
 
     const ended = withMop().g;
     expect(ended.dispatch({ type: 'endRun' })).toEqual([{ type: 'RunEnded' }]);
@@ -817,7 +752,7 @@ describe('dynamic events (mop)', () => {
     for (let seed = 1; seed <= 200 && !found; seed++) {
       const g = mk({ seed, balance: 1e15 });
       g.dispatch({ type: 'startGame', difficulty: 'hard' });
-      while (g.state.difficultyLevel < 45) g.dispatch({ type: 'skipLevel' });
+      advanceTo(g, 45);
       expect(g.state.levelTimeMs).toBe(3000);
       const open = g.dispatch({ type: 'openDoor' });
       const ev = g.state.pending[0];
@@ -850,7 +785,7 @@ describe('dynamic events (arrive, leave)', () => {
     for (let seed = 1; seed <= 600; seed++) {
       const g = mk({ seed, balance: 1e15 });
       g.dispatch({ type: 'startGame', difficulty: 'hard' });
-      while (g.state.difficultyLevel < 24) g.dispatch({ type: 'skipLevel' });
+      advanceTo(g, 24);
       g.dispatch({ type: 'openDoor' });
       const ev = g.state.pending[0];
       if (ev && want(g, ev)) return { g, ev };

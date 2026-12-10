@@ -2,14 +2,15 @@ import type { Board, OccupantKind } from './types';
 import { pickReason } from './reason';
 import type { PickReason } from './reason';
 import type { Difficulty, DynamicKind } from './difficulty';
-import type { PerkType } from './perks';
 import { MODES, levelParams, startDifficultyLevel } from './difficulty';
 import { generateBoard } from './generator';
 import { createRng } from './rng';
 import { evaluatePick, occupiedPenaltyMs } from './scoring';
-import { perkPrice } from './perks';
 import { applyEvent, copyBoard, planEvents, TELEGRAPH_MS } from './events';
 import type { ScheduledEvent } from './events';
+
+/** Legacy perk type; replaced by the shop power-ups in a later task. */
+export type PerkType = 'skip' | 'continue';
 
 export type Phase = 'START' | 'DOOR_CLOSED' | 'PLAYING' | 'LEVEL_RESULT' | 'SUMMARY';
 
@@ -123,12 +124,9 @@ export function createGame(opts: GameOptions): Game {
     return { type: 'TimedOut' };
   }
 
+  /** Perks are no longer sold; always rejects until the shop inventory replaces them. */
   function buy(perk: PerkType): GameEvent[] {
-    const price = perkPrice(perk, s.perkUses[perk]);
-    if (s.balance < price) return [{ type: 'PerkRejected', perk }];
-    s.balance -= price;
-    s.perkUses[perk] += 1;
-    return [{ type: 'PerkBought', perk, price }, newBoard(s.difficultyLevel + 1)];
+    return [{ type: 'PerkRejected', perk }];
   }
 
   function skip(): GameEvent[] {

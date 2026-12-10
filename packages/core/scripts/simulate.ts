@@ -1,5 +1,6 @@
 import { levelStats } from "./stats";
-import { PERK_BASE, SCORING } from "../src/config";
+import { SCORING } from "../src/config";
+import { shopPrice } from "../src/economy";
 import type { Difficulty } from "../src/difficulty";
 
 const ALL_MODES: Difficulty[] = ["easy", "medium", "hard"];
@@ -48,5 +49,5 @@ for (const mode of parseModes(process.argv.slice(2))) {
   }
 }
 console.log(
-  `\nPERK_BASE.skip=${PERK_BASE.skip} SCORING.rewardBest=${SCORING.rewardBest}`,
+  `\nskip price=${shopPrice('skip', false)} SCORING.rewardBest=${SCORING.rewardBest}`,
 );

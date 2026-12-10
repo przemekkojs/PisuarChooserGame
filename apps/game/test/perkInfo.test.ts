@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLanguage } from '../src/i18n';
-import { createGame, perkPrice, type GameState } from '@pisuar/core';
+import { createGame, shopPrice, type GameState } from '@pisuar/core';
 import { continueInfo, skipInfo } from '../src/scene/perkInfo';
 
 function base(): GameState {
@@ -11,7 +11,7 @@ function base(): GameState {
 
 describe('skipInfo', () => {
   it('label carries the current price; enabled only when affordable in DOOR_CLOSED/PLAYING', () => {
-    const price = perkPrice('skip', 1);
+    const price = shopPrice('skip', true);
     const s = { ...base(), perkUses: { skip: 1, continue: 0 }, balance: price };
     expect(skipInfo(s)).toEqual({ label: `Pomiń poziom (${price})`, enabled: true });
     expect(skipInfo({ ...s, balance: price - 1 }).enabled).toBe(false);
@@ -22,9 +22,9 @@ describe('skipInfo', () => {
 });
 
 describe('continueInfo', () => {
-  it('label carries the doubling price; enabled only in SUMMARY when affordable', () => {
-    const p0 = perkPrice('continue', 0);
-    const p2 = perkPrice('continue', 2);
+  it('label carries the in-run price; enabled only in SUMMARY when affordable', () => {
+    const p0 = shopPrice('pants', true);
+    const p2 = shopPrice('pants', true);
     const s = { ...base(), phase: 'SUMMARY' as const, balance: p0 };
     expect(continueInfo(s)).toEqual({ label: `Kontynuuj (${p0})`, price: p0, enabled: true });
     expect(continueInfo({ ...s, balance: p0 - 1 }).enabled).toBe(false);
@@ -40,7 +40,7 @@ describe('perk labels in English', () => {
   it('translates the skip and continue labels', () => {
     setLanguage('en');
     const s = base();
-    expect(skipInfo(s).label).toBe(`Skip level (${perkPrice('skip', s.perkUses.skip)})`);
-    expect(continueInfo(s).label).toBe(`Continue (${perkPrice('continue', s.perkUses.continue)})`);
+    expect(skipInfo(s).label).toBe(`Skip level (${shopPrice('skip', true)})`);
+    expect(continueInfo(s).label).toBe(`Continue (${shopPrice('pants', true)})`);
   });
 });

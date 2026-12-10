@@ -6,17 +6,17 @@ describe('evaluatePick', () => {
   it('rewards the best urinal', () => {
     const r = evaluatePick(parseBoard('X _ _ _ _'), 4);
     expect(r.kind).toBe('best');
-    expect(r.delta).toBe(10);
+    expect(r.delta).toBe(20);
     expect(r.best).toEqual([4]);
   });
-  it('penalises a worse urinal by -round(3 * costDiff)', () => {
-    // costs: idx1 = 1, idx4 = 0.125 -> diff 0.875 -> round(2.625) = 3
+  it('penalises a worse urinal by -round(6 * costDiff)', () => {
+    // costs: idx1 = 1, idx4 = 0.125 -> diff 0.875 -> round(5.25) = 5
     const r = evaluatePick(parseBoard('X _ _ _ _'), 1);
     expect(r.kind).toBe('worse');
-    expect(r.delta).toBe(-3);
+    expect(r.delta).toBe(-5);
   });
   it('floors the penalty at -1 for a tiny cost difference', () => {
-    // idx3 = 0.25 vs best 0.125 -> diff 0.125 -> round(0.375) = 0 -> -1
+    // idx3 = 0.25 vs best 0.125 -> diff 0.125 -> round(0.75) = 1 -> -1
     expect(evaluatePick(parseBoard('X _ _ _ _'), 3)).toMatchObject({ kind: 'worse', delta: -1 });
   });
   it('gives 0 for occupied and out-of-range', () => {
@@ -27,15 +27,15 @@ describe('evaluatePick', () => {
   });
   it('treats ties as best', () => {
     const b = parseBoard('X _ X _ X');
-    expect(evaluatePick(b, 1)).toMatchObject({ kind: 'best', delta: 10 });
-    expect(evaluatePick(b, 3)).toMatchObject({ kind: 'best', delta: 10 });
+    expect(evaluatePick(b, 1)).toMatchObject({ kind: 'best', delta: 20 });
+    expect(evaluatePick(b, 3)).toMatchObject({ kind: 'best', delta: 20 });
   });
   it('caps the penalty at exactly -maxPenalty', () => {
-    // idx1 cost 6 vs best (idx8) 0.1171875 -> 3 * 5.88 = 17.6 > 15
+    // idx1 cost 6 vs best (idx8) 0.1171875 -> 6 * 5.88 = 35.3 > 30
     const r = evaluatePick(parseBoard('Z _ Z _ _ _ _ _ _'), 1);
     expect(r.kind).toBe('worse');
     expect(r.best).toEqual([8]);
-    expect(r.delta).toBe(-15);
+    expect(r.delta).toBe(-30);
   });
 });
 

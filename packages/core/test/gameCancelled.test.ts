@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Game } from '../src/game';
+import { bestIndices } from '../src/cost';
 
 // Generated boards always keep >= 3 free slots at levels with events, so the
 // invalidating case is forced: applyEvent behaves as when an `arrive` would
@@ -16,7 +17,11 @@ describe('state machine: Cancelled', () => {
     for (let seed = 1; seed <= 200; seed++) {
       const g: Game = createGame({ seed, balance: 1e12, records: { easy: 0, medium: 0, hard: 0 } });
       g.dispatch({ type: 'startGame', difficulty: 'hard' });
-      while (g.state.difficultyLevel < 24) g.dispatch({ type: 'skipLevel' });
+      while (g.state.difficultyLevel < 24) {
+        g.dispatch({ type: 'openDoor' });
+        g.dispatch({ type: 'pickUrinal', index: bestIndices(g.state.board)[0]! });
+        g.dispatch({ type: 'nextLevel' });
+      }
       g.dispatch({ type: 'openDoor' });
       const ev = g.state.pending[0];
       if (!ev) continue;
