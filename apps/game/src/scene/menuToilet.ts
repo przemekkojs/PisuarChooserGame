@@ -71,7 +71,7 @@ const MAX_ATTEMPTS = 6;
 
 /**
  * Deterministic toilet for the start menu backdrop. Starts from a 'hard' board.
- * levelParams yields a fixed slot count for that level (10 for 'hard') and the
+ * levelParams yields a fixed slot count for that level (12-18 for 'hard') and the
  * generator cannot be fitted to another length without breaking pairs/validity,
  * so the board keeps its own length and the scene must read `board.length`.
  */
