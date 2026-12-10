@@ -50,3 +50,6 @@
 
 ## Dźwięk (2026-12-08)
 Silnik audio (`apps/game/src/audioEngine.ts`): kanały muzyka/gra/interfejs, crossfade motywów i pętli, serce < 5 s / < 3 s, pauza wycisza, drugi suwak „Efekty”. Pliki w `public/audio` to **cisza** o docelowych długościach (1,8 MB); katalog dla sound designera: `assets/ASSETS.md` (źródło: `src/soundCatalog.ts`). Czeka na prawdziwe nagrania i test na telefonie (miks `pop` + kolor przy poziomie, czasy fade'ów w `audioEngine.ts`).
+
+## Tryby trudności (2026-12-10, gałąź `feat/difficulty-modes`)
+Tryby to teraz osobne zakresy: Łatwy 3–6 pisuarów (zwykli/śmierdziele, mokra podłoga/kałuże), Średni 6–12 (plus wstydliwy, nieczynny, zdarzenia sprzątacz/wychodzący), Trudny 12–18 (wszystko). Każdy przebieg w każdym trybie zaczyna od poziomu 1 (stare starty L1/L8/L15 usunięte). **Rekordy zresetowane w v2**: zapis `storage` v2 jednorazowo zeruje rekordy. Teksty menu/samouczka nie wspominały startów ani zawartości trybów, więc `strings.ts` bez zmian.
