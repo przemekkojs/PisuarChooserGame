@@ -6,9 +6,10 @@ vi.mock('@capacitor/preferences', () => ({
 
 import { Preferences } from '@capacitor/preferences';
 import { capacitorBackend } from '../src/nativeStorage';
+import { emptyInventory } from '@pisuar/core';
 import { createStorage, STORAGE_KEY } from '../src/storage';
 
-const DEFAULT = { balance: 0, records: { easy: 0, medium: 0, hard: 0 } };
+const DEFAULT = { balance: 0, records: { easy: 0, medium: 0, hard: 0 }, inventory: emptyInventory() };
 const get = vi.mocked(Preferences.get);
 const set = vi.mocked(Preferences.set);
 
@@ -40,7 +41,7 @@ describe('capacitorBackend', () => {
     set.mockImplementation(async ({ key, value }) => void m.set(key, value));
     get.mockImplementation(async ({ key }) => ({ value: m.get(key) ?? null }));
     const s = createStorage(capacitorBackend());
-    const data = { balance: 7, records: { easy: 2, medium: 1, hard: 0 } };
+    const data = { balance: 7, records: { easy: 2, medium: 1, hard: 0 }, inventory: { ...emptyInventory(), plugs: 3 } };
     await s.save(data);
     expect(m.has(STORAGE_KEY)).toBe(true);
     expect(await s.load()).toEqual(data);
