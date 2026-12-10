@@ -23,6 +23,6 @@ describe('soundCatalog', () => {
   it('channels', () => {
     for (const k of ['pop', 'btn_green', 'btn_yellow', 'btn_red']) expect(def(k).channel).toBe('ui');
     for (const k of Object.values(THEME_KEY)) expect(def(k).channel).toBe('music');
-    for (const k of ['relief_1', 'creak_2', 'heart_slow', 'peed_sting', 'perk']) expect(def(k).channel).toBe('game');
+    for (const k of ['relief_1', 'creak_2', 'heart_slow', 'peed_sting', 'pu_hint']) expect(def(k).channel).toBe('game');
   });
 });

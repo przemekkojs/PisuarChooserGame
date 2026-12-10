@@ -13,7 +13,9 @@ const LENGTHS = {
   music_menu: 30, music_game: 30, music_peed: 30,
   relief_1: 1, relief_2: 1, relief_3: 1, displeasure_1: 1, displeasure_2: 1, displeasure_3: 1,
   creak_1: 1, creak_2: 1, creak_3: 1, peed_sting: 2, heart_slow: 3, heart_fast: 5,
-  pop: 0.5, btn_green: 0.3, btn_yellow: 0.3, btn_red: 0.3, pick_occupied: 0.3, perk: 0.3, tick: 0.1,
+  pop: 0.5, btn_green: 0.3, btn_yellow: 0.3, btn_red: 0.3, pick_occupied: 0.3, tick: 0.1,
+  shop_denied: 0.5, shop_bought: 0.5, pu_none: 0.5, pu_used: 0.5, pu_hint: 0.5, pu_skip: 0.5,
+  pu_pants: 0.5, pu_freeze: 0.5, pu_freeze_end: 0.5, pu_plugs: 0.5, pu_mop: 0.5, pu_cleaner: 0.5,
 };
 
 // Silence of `seconds`: 16-bit PCM mono 8000 Hz (small files; the real sounds replace them).
