@@ -73,12 +73,12 @@ describe('full flow', () => {
     expect(g.state.phase).toBe('DOOR_CLOSED');
     expect(g.state.playerLevel).toBe(0);
     expect(g.state.difficultyLevel).toBe(1);
-    expect(g.state.levelTimeMs).toBe(levelParams(1).timeMs);
-    expect(e1).toEqual([{ type: 'LevelStarted', board: g.state.board, timeMs: levelParams(1).timeMs }]);
+    expect(g.state.levelTimeMs).toBe(levelParams(1, 'hard').timeMs);
+    expect(e1).toEqual([{ type: 'LevelStarted', board: g.state.board, timeMs: levelParams(1, 'hard').timeMs }]);
 
     expect(g.dispatch({ type: 'openDoor' })).toEqual([{ type: 'DoorOpening' }]);
     expect(g.state.phase).toBe('PLAYING');
-    expect(g.state.timeLeftMs).toBe(levelParams(1).timeMs);
+    expect(g.state.timeLeftMs).toBe(levelParams(1, 'hard').timeMs);
 
     const best = bestIndices(g.state.board);
     const e3 = g.dispatch({ type: 'pickUrinal', index: best[0]! });
@@ -91,7 +91,7 @@ describe('full flow', () => {
     const e4 = g.dispatch({ type: 'nextLevel' });
     expect(g.state.phase).toBe('DOOR_CLOSED');
     expect(g.state.difficultyLevel).toBe(2);
-    expect(e4).toEqual([{ type: 'LevelStarted', board: g.state.board, timeMs: levelParams(2).timeMs }]);
+    expect(e4).toEqual([{ type: 'LevelStarted', board: g.state.board, timeMs: levelParams(2, 'hard').timeMs }]);
   });
 });
 
@@ -182,7 +182,7 @@ describe('tick', () => {
     expect(g.dispatch({ type: 'tick', dtMs: 5000 })).toEqual([]);
     expect(snapshot(g)).toEqual(before);
     g.dispatch({ type: 'openDoor' });
-    expect(g.state.timeLeftMs).toBe(levelParams(1).timeMs);
+    expect(g.state.timeLeftMs).toBe(levelParams(1, 'hard').timeMs);
   });
 
   it('counts down in PLAYING with 100 ms resolution, keeping sub-100 ms remainders', () => {
@@ -234,7 +234,7 @@ describe('perks', () => {
     const e1 = g.dispatch({ type: 'skipLevel' });
     expect(e1).toEqual([
       { type: 'PerkBought', perk: 'skip', price: 10 },
-      { type: 'LevelStarted', board: g.state.board, timeMs: levelParams(2).timeMs },
+      { type: 'LevelStarted', board: g.state.board, timeMs: levelParams(2, 'hard').timeMs },
     ]);
     expect(g.state.balance).toBe(90);
     expect(g.state.playerLevel).toBe(0);
@@ -279,13 +279,13 @@ describe('perks', () => {
     const e1 = g.dispatch({ type: 'buyPerk', perk: 'continue' });
     expect(e1).toEqual([
       { type: 'PerkBought', perk: 'continue', price: 15 },
-      { type: 'LevelStarted', board: g.state.board, timeMs: levelParams(2).timeMs },
+      { type: 'LevelStarted', board: g.state.board, timeMs: levelParams(2, 'hard').timeMs },
     ]);
     expect(g.state.phase).toBe('DOOR_CLOSED');
     expect(g.state.balance).toBe(85);
     expect(g.state.playerLevel).toBe(0);
     expect(g.state.difficultyLevel).toBe(2);
-    expect(g.state.timeLeftMs).toBe(levelParams(2).timeMs);
+    expect(g.state.timeLeftMs).toBe(levelParams(2, 'hard').timeMs);
 
     lose(g);
     const e2 = g.dispatch({ type: 'buyPerk', perk: 'continue' });
@@ -346,23 +346,23 @@ describe('level counters', () => {
     g.dispatch({ type: 'buyPerk', perk: 'continue' });
     expect(g.state.playerLevel).toBe(2);
     expect(g.state.difficultyLevel).toBe(6);
-    expect(g.state.levelTimeMs).toBe(levelParams(6).timeMs);
+    expect(g.state.levelTimeMs).toBe(levelParams(6, 'hard').timeMs);
   });
 
-  it("startGame('hard') starts at difficultyLevel 15", () => {
+  it("startGame('hard') starts at difficultyLevel 1", () => {
     const g = mk();
     g.dispatch({ type: 'startGame', difficulty: 'hard' });
     expect(g.state.difficulty).toBe('hard');
-    expect(g.state.difficultyLevel).toBe(15);
+    expect(g.state.difficultyLevel).toBe(1);
     expect(g.state.playerLevel).toBe(0);
-    expect(g.state.levelTimeMs).toBe(levelParams(15).timeMs);
-    expect(g.state.board.length).toBe(levelParams(15).urinals);
+    expect(g.state.levelTimeMs).toBe(levelParams(1, 'hard').timeMs);
+    expect(g.state.board.length).toBe(levelParams(1, 'hard').urinals);
   });
 
-  it("startGame('medium') starts at difficultyLevel 8", () => {
+  it("startGame('medium') starts at difficultyLevel 1", () => {
     const g = mk();
     g.dispatch({ type: 'startGame', difficulty: 'medium' });
-    expect(g.state.difficultyLevel).toBe(8);
+    expect(g.state.difficultyLevel).toBe(1);
   });
 });
 
@@ -803,7 +803,7 @@ describe('dynamic events (mop)', () => {
   it('a telegraph at elapsed 0 (short level) is emitted by openDoor itself, once, 1500 ms before Applied', () => {
     let found = false;
     for (let seed = 1; seed <= 200 && !found; seed++) {
-      const g = mk({ seed, balance: 1e12 });
+      const g = mk({ seed, balance: 1e15 });
       g.dispatch({ type: 'startGame', difficulty: 'hard' });
       while (g.state.difficultyLevel < 45) g.dispatch({ type: 'skipLevel' });
       expect(g.state.levelTimeMs).toBe(3000);
@@ -836,7 +836,7 @@ describe('dynamic events (arrive, leave)', () => {
   /** Hard run skipped to level >= 24; returns the first level whose first pending event matches. */
   function find(want: (g: Game, ev: ScheduledEvent) => boolean): { g: Game; ev: ScheduledEvent } {
     for (let seed = 1; seed <= 600; seed++) {
-      const g = mk({ seed, balance: 1e12 });
+      const g = mk({ seed, balance: 1e15 });
       g.dispatch({ type: 'startGame', difficulty: 'hard' });
       while (g.state.difficultyLevel < 24) g.dispatch({ type: 'skipLevel' });
       g.dispatch({ type: 'openDoor' });

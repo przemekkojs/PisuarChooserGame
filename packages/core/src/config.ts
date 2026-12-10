@@ -60,7 +60,6 @@ export const LEVELS = {
   timeStepMs: 300,
   /** Max random draws before the deterministic fallback board is used. */
   maxGenerateAttempts: 100,
-  startLevels: { easy: 1, medium: 8, hard: 15 },
   /** Dynamic (telegraphed) events during a level. */
   dynamic: {
     /** Probability that a level gets an event (rolled per event slot). */

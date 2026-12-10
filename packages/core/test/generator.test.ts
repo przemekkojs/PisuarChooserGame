@@ -9,7 +9,7 @@ function freeCosts(board: ReturnType<typeof generateBoard>): number[] {
 describe('generateBoard', () => {
   it('produces valid boards for levels 1..60 and 200 seeds', () => {
     for (let level = 1; level <= 60; level++) {
-      const params = levelParams(level);
+      const params = levelParams(level, 'hard');
       for (let seed = 1; seed <= 200; seed++) {
         const board = generateBoard(params, createRng(seed));
         expect(board).toHaveLength(params.urinals);
@@ -22,11 +22,11 @@ describe('generateBoard', () => {
     }
   });
   it('is deterministic per seed', () => {
-    const p = levelParams(20);
+    const p = levelParams(20, 'hard');
     expect(generateBoard(p, createRng(7))).toEqual(generateBoard(p, createRng(7)));
   });
   it('still yields a valid board for a tight 3-slot board', () => {
-    const p = { ...levelParams(1), wet: 2, pee: 0, timeMs: 3000 };
+    const p = { ...levelParams(1, 'easy'), wet: 2, pee: 0, timeMs: 3000 };
     for (let seed = 1; seed <= 50; seed++) {
       const costs = freeCosts(generateBoard(p, createRng(seed)));
       expect(costs).toHaveLength(2);
@@ -34,7 +34,7 @@ describe('generateBoard', () => {
     }
   });
   it('floor effects coexist under occupants about half the time (level 20)', () => {
-    const p = levelParams(20);
+    const p = levelParams(20, 'hard');
     let under = 0;
     let total = 0;
     for (let seed = 1; seed <= 200; seed++) {
@@ -50,7 +50,7 @@ describe('generateBoard', () => {
   });
   it('keeps a plain person in every mixed board (levels 1..60, seeds 1..50)', () => {
     for (let level = 1; level <= 60; level++) {
-      const p = levelParams(level);
+      const p = levelParams(level, 'hard');
       if (p.people < 2) continue;
       for (let seed = 1; seed <= 50; seed++) {
         const board = generateBoard(p, createRng(seed));
@@ -63,7 +63,7 @@ describe('generateBoard', () => {
 describe('generateBoard v2 occupants', () => {
   const count = (b: ReturnType<typeof generateBoard>, kind: string) => b.filter((s) => s.occupant?.kind === kind).length;
   it('places shy, splasher and outOfOrder per params (level 24)', () => {
-    const p = levelParams(24);
+    const p = levelParams(24, 'hard');
     expect(p.shy).toBeGreaterThan(0);
     expect(p.splasher).toBeGreaterThan(0);
     expect(p.outOfOrder).toBeGreaterThan(0);
@@ -79,7 +79,7 @@ describe('generateBoard v2 occupants', () => {
   it('splasher neighbours are always wet and effects stay within budget (levels 16..60 with splashers)', () => {
     let checked = 0;
     for (let l = 16; l <= 60; l++) {
-      const p = levelParams(l);
+      const p = levelParams(l, 'hard');
       if (p.splasher === 0) continue;
       for (let seed = 1; seed <= 100; seed++) {
         const b = generateBoard(p, createRng(seed));
@@ -98,7 +98,7 @@ describe('generateBoard v2 occupants', () => {
   });
   it('is valid for levels 1..60 x seeds 1..300 and never recommends an occupied slot', () => {
     for (let level = 1; level <= 60; level++) {
-      const p = levelParams(level);
+      const p = levelParams(level, 'hard');
       for (let seed = 1; seed <= 300; seed++) {
         const b = generateBoard(p, createRng(seed));
         expect(b).toHaveLength(p.urinals);
@@ -110,7 +110,7 @@ describe('generateBoard v2 occupants', () => {
     }
   });
   it('tapping an outOfOrder slot is occupied with delta 0', () => {
-    const b = generateBoard(levelParams(20), createRng(3));
+    const b = generateBoard(levelParams(20, 'hard'), createRng(3));
     const i = b.findIndex((s) => s.occupant?.kind === 'outOfOrder');
     expect(i).toBeGreaterThanOrEqual(0);
     const r = evaluatePick(b, i);
@@ -121,7 +121,7 @@ describe('generateBoard v2 occupants', () => {
 
 describe('generateBoard pairs', () => {
   it('places exactly one adjacent child-gap-parent triple, random side (level 20)', () => {
-    const p = levelParams(20);
+    const p = levelParams(20, 'hard');
     expect(p.pairs).toBe(1);
     const sides = new Set<string>();
     for (let seed = 1; seed <= 200; seed++) {
@@ -136,18 +136,18 @@ describe('generateBoard pairs', () => {
     }
     expect(sides.size).toBe(2);
   });
-  it('has no pair where the budget is too small, and a pair from L13', () => {
-    expect(levelParams(7).pairs).toBe(0);
-    expect(levelParams(8).pairs).toBe(0);
-    expect(levelParams(13).pairs).toBe(1);
+  it('has no pair outside hard mode, and a pair in hard mode', () => {
+    expect(levelParams(13, 'easy').pairs).toBe(0);
+    expect(levelParams(13, 'medium').pairs).toBe(0);
+    expect(levelParams(1, 'hard').pairs).toBe(1);
     for (let seed = 1; seed <= 50; seed++) {
-      const kinds = generateBoard(levelParams(8), createRng(seed)).map((s) => s.occupant?.kind);
+      const kinds = generateBoard(levelParams(13, 'medium'), createRng(seed)).map((s) => s.occupant?.kind);
       for (const k of ['gap', 'child', 'parent']) expect(kinds).not.toContain(k);
     }
   });
   it('counts child and parent as exactly 2 of people, gap not counted (L13..40)', () => {
     for (let l = 13; l <= 40; l++) {
-      const p = levelParams(l);
+      const p = levelParams(l, 'hard');
       if (p.pairs !== 1) continue;
       const b = generateBoard(p, createRng(l));
       const n = (k: string) => b.filter((s) => s.occupant?.kind === k).length;

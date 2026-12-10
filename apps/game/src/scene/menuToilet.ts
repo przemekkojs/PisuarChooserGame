@@ -78,7 +78,7 @@ const MAX_ATTEMPTS = 6;
 export function createMenuToilet(seed: number): MenuToilet {
   const rng = createRng(seed);
   const level = startDifficultyLevel('hard');
-  let board = generateBoard(levelParams(level), rng);
+  let board = generateBoard(levelParams(level, 'hard'), rng);
   let nextId = 1;
   return {
     get board() {

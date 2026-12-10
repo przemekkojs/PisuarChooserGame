@@ -11,7 +11,7 @@ const BOARD = parseBoard('X _ _ M _ Z _ _');
 const TIME_MS = 9000;
 
 function params(over: Partial<LevelParams> = {}): LevelParams {
-  return { ...levelParams(14), dynamic: ['mop'], dynamicMax: 1, ...over };
+  return { ...levelParams(14, 'hard'), dynamic: ['mop'], dynamicMax: 1, ...over };
 }
 
 function plan(seed: number, over: Partial<LevelParams> = {}, board = BOARD, timeMs = TIME_MS): ScheduledEvent[] {

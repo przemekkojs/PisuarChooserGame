@@ -28,8 +28,40 @@ export interface LevelParams {
   dynamicMax: 1 | 2;
 }
 
-export function startDifficultyLevel(d: Difficulty): number {
-  return LEVELS.startLevels[d];
+export interface ModeSpec {
+  minUrinals: number;
+  maxUrinals: number;
+  /** Added to the run level for every growth formula except the timer. */
+  levelOffset: number;
+  specials: readonly ('smelly' | 'shy' | 'splasher')[];
+  pair: boolean;
+  outOfOrder: boolean;
+  floors: readonly ('wet' | 'pee')[];
+  dynamic: readonly DynamicKind[];
+}
+
+/** Per-mode allow-lists and ranges (spec: difficulty modes, builder-check answers). */
+export const MODES: Record<Difficulty, ModeSpec> = {
+  easy: {
+    minUrinals: 3, maxUrinals: 6, levelOffset: 0,
+    specials: ['smelly'], pair: false, outOfOrder: false,
+    floors: ['wet', 'pee'], dynamic: [],
+  },
+  medium: {
+    minUrinals: 6, maxUrinals: 12, levelOffset: 8,
+    specials: ['smelly', 'shy'], pair: false, outOfOrder: true,
+    floors: ['wet', 'pee'], dynamic: ['mop', 'leave'],
+  },
+  hard: {
+    minUrinals: 12, maxUrinals: 18, levelOffset: 16,
+    specials: ['smelly', 'shy', 'splasher'], pair: true, outOfOrder: true,
+    floors: ['wet', 'pee'], dynamic: ['mop', 'leave', 'arrive'],
+  },
+};
+
+/** Every mode starts its run at level 1; the mode's density comes from MODES. */
+export function startDifficultyLevel(_d: Difficulty): number {
+  return 1;
 }
 
 function growth(level: number, start: number, every: number): number {
@@ -63,41 +95,57 @@ function splitSpecials(level: number, cap: number, wanted: Record<SpecialKind, n
   return out;
 }
 
-export function levelParams(difficultyLevel: number): LevelParams {
-  const level = Number.isFinite(difficultyLevel) ? Math.max(1, Math.floor(difficultyLevel)) : 1;
+export function levelParams(difficultyLevel: number, mode: Difficulty): LevelParams {
+  const runLevel = Number.isFinite(difficultyLevel) ? Math.max(1, Math.floor(difficultyLevel)) : 1;
+  const spec = MODES[mode];
+  /** Internal level drives every growth formula; the timer uses the run level. */
+  const level = runLevel + spec.levelOffset;
   const urinals = Math.min(
-    LEVELS.maxUrinals,
-    LEVELS.baseUrinals + Math.floor((level - 1) / LEVELS.urinalEvery),
+    spec.maxUrinals,
+    Math.max(spec.minUrinals, spec.minUrinals + Math.floor((runLevel - 1) / LEVELS.urinalEvery)),
   );
   const people = Math.min(urinals - 2, Math.max(1, Math.round(urinals * LEVELS.peopleShare)));
-  const outOfOrder = Math.min(
-    urinals - 2 - people,
-    growth(level, LEVELS.unlock.outOfOrder, LEVELS.outOfOrderEvery),
-  );
+  const outOfOrder = spec.outOfOrder
+    ? Math.max(0, Math.min(urinals - 2 - people, growth(level, LEVELS.unlock.outOfOrder, LEVELS.outOfOrderEvery)))
+    : 0;
   // Pair = child + gap + parent (3 slots, 2 people); at least 4 slots stay free (2 is the hard minimum; 4 keeps pHit low enough for balance).
   // Looser budgets (2-3 free) raise pHit and break the balance test's non-decreasing difficulty at L9/L11.
   const pairs: 0 | 1 =
-    level >= LEVELS.unlock.pair && urinals >= 5 && people >= 3 && urinals - people - 1 - outOfOrder >= 4 ? 1 : 0;
+    spec.pair && level >= LEVELS.unlock.pair && urinals >= 5 && people >= 3 && urinals - people - 1 - outOfOrder >= 4 ? 1 : 0;
   // Person subsets share one cap: pair members are never special, and with
   // 2+ people at least one plain person always remains (spec 6).
   const specialCap = Math.max(0, people >= 2 ? people - 1 - 2 * pairs : people);
   const effectCap = Math.floor(people * LEVELS.effectShareOfPeople);
+  const allow = (k: SpecialKind, n: number) => (spec.specials.includes(k) ? n : 0);
   const { smelly, shy, splasher } = splitSpecials(level, specialCap, {
-    smelly: growth(level, LEVELS.smellyStart, LEVELS.smellyEvery),
-    shy: growth(level, LEVELS.unlock.shy, LEVELS.shyEvery),
-    // A splasher wets both neighbours, so it needs two wet floors from the budget.
-    splasher: Math.min(Math.floor(effectCap / 2), growth(level, LEVELS.unlock.splasher, LEVELS.splasherEvery)),
+    smelly: allow('smelly', growth(level, LEVELS.smellyStart, LEVELS.smellyEvery)),
+    shy: allow('shy', growth(level, LEVELS.unlock.shy, LEVELS.shyEvery)),
+    // A splasher wets both neighbours, so it needs two wet floors from the budget
+    // (splasher is only allowed in modes that also allow wet).
+    splasher: allow(
+      'splasher',
+      Math.min(Math.floor(effectCap / 2), growth(level, LEVELS.unlock.splasher, LEVELS.splasherEvery)),
+    ),
   });
+  const wetAllowed = spec.floors.includes('wet');
+  const peeAllowed = spec.floors.includes('pee');
   // Wet floors for splashers are reserved first; pee takes the rest but leaves
   // one slot for a random wet floor once wet is unlocked and the budget allows.
   const wetMin = 2 * splasher;
   const free = effectCap - wetMin;
-  const pee = Math.max(
-    0,
-    Math.min(free - (free >= 2 && level >= LEVELS.wetStart ? 1 : 0), growth(level, LEVELS.peeStart, LEVELS.peeEvery)),
-  );
-  const wet = Math.min(effectCap - pee, Math.max(wetMin, growth(level, LEVELS.wetStart, LEVELS.wetEvery)));
-  const raw = LEVELS.baseTimeMs - LEVELS.timeStepMs * (level - 1);
+  const pee = peeAllowed
+    ? Math.max(
+        0,
+        Math.min(
+          free - (wetAllowed && free >= 2 && level >= LEVELS.wetStart ? 1 : 0),
+          growth(level, LEVELS.peeStart, LEVELS.peeEvery),
+        ),
+      )
+    : 0;
+  const wet = wetAllowed
+    ? Math.min(effectCap - pee, Math.max(wetMin, growth(level, LEVELS.wetStart, LEVELS.wetEvery)))
+    : 0;
+  const raw = LEVELS.baseTimeMs - LEVELS.timeStepMs * (runLevel - 1);
   const timeMs = Math.max(LEVELS.minTimeMs, Math.round(raw / 100) * 100);
   return {
     urinals,
@@ -110,7 +158,7 @@ export function levelParams(difficultyLevel: number): LevelParams {
     outOfOrder,
     wet,
     pee,
-    dynamic: DYNAMIC_KINDS.filter((k) => level >= LEVELS.dynamic.unlock[k]),
+    dynamic: DYNAMIC_KINDS.filter((k) => spec.dynamic.includes(k) && level >= LEVELS.dynamic.unlock[k]),
     dynamicMax: level >= LEVELS.dynamic.secondEventLevel ? 2 : 1,
   };
 }

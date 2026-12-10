@@ -104,7 +104,7 @@ export function createGame(opts: GameOptions): Game {
   let tickRemainder = 0;
 
   function newBoard(difficultyLevel: number): GameEvent {
-    const params = levelParams(difficultyLevel);
+    const params = levelParams(difficultyLevel, s.difficulty);
     s.difficultyLevel = difficultyLevel;
     s.board = generateBoard(params, rng);
     s.levelTimeMs = params.timeMs;
@@ -227,7 +227,7 @@ export function createGame(opts: GameOptions): Game {
         s.phase = 'PLAYING';
         s.timeLeftMs = s.levelTimeMs;
         tickRemainder = 0;
-        s.pending = planEvents(s.board, levelParams(s.difficultyLevel), s.levelTimeMs, rng, nextEventId);
+        s.pending = planEvents(s.board, levelParams(s.difficultyLevel, s.difficulty), s.levelTimeMs, rng, nextEventId);
         // A telegraph at elapsed 0 (short levels) goes out with the door, keeping the full TELEGRAPH_MS warning.
         return [{ type: 'DoorOpening' }, ...advanceEvents()];
       }
