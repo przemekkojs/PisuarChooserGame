@@ -73,12 +73,12 @@ describe('full flow', () => {
     expect(g.state.phase).toBe('DOOR_CLOSED');
     expect(g.state.playerLevel).toBe(0);
     expect(g.state.difficultyLevel).toBe(1);
-    expect(g.state.levelTimeMs).toBe(levelParams(1).timeMs);
-    expect(e1).toEqual([{ type: 'LevelStarted', board: g.state.board, timeMs: levelParams(1).timeMs }]);
+    expect(g.state.levelTimeMs).toBe(levelParams(1, 'easy').timeMs);
+    expect(e1).toEqual([{ type: 'LevelStarted', board: g.state.board, timeMs: levelParams(1, 'easy').timeMs }]);
 
     expect(g.dispatch({ type: 'openDoor' })).toEqual([{ type: 'DoorOpening' }]);
     expect(g.state.phase).toBe('PLAYING');
-    expect(g.state.timeLeftMs).toBe(levelParams(1).timeMs);
+    expect(g.state.timeLeftMs).toBe(levelParams(1, 'easy').timeMs);
 
     const best = bestIndices(g.state.board);
     const e3 = g.dispatch({ type: 'pickUrinal', index: best[0]! });
@@ -91,7 +91,7 @@ describe('full flow', () => {
     const e4 = g.dispatch({ type: 'nextLevel' });
     expect(g.state.phase).toBe('DOOR_CLOSED');
     expect(g.state.difficultyLevel).toBe(2);
-    expect(e4).toEqual([{ type: 'LevelStarted', board: g.state.board, timeMs: levelParams(2).timeMs }]);
+    expect(e4).toEqual([{ type: 'LevelStarted', board: g.state.board, timeMs: levelParams(2, 'easy').timeMs }]);
   });
 });
 
@@ -182,7 +182,7 @@ describe('tick', () => {
     expect(g.dispatch({ type: 'tick', dtMs: 5000 })).toEqual([]);
     expect(snapshot(g)).toEqual(before);
     g.dispatch({ type: 'openDoor' });
-    expect(g.state.timeLeftMs).toBe(levelParams(1).timeMs);
+    expect(g.state.timeLeftMs).toBe(levelParams(1, 'easy').timeMs);
   });
 
   it('counts down in PLAYING with 100 ms resolution, keeping sub-100 ms remainders', () => {
@@ -234,7 +234,7 @@ describe('perks', () => {
     const e1 = g.dispatch({ type: 'skipLevel' });
     expect(e1).toEqual([
       { type: 'PerkBought', perk: 'skip', price: 10 },
-      { type: 'LevelStarted', board: g.state.board, timeMs: levelParams(2).timeMs },
+      { type: 'LevelStarted', board: g.state.board, timeMs: levelParams(2, 'easy').timeMs },
     ]);
     expect(g.state.balance).toBe(90);
     expect(g.state.playerLevel).toBe(0);
@@ -279,13 +279,13 @@ describe('perks', () => {
     const e1 = g.dispatch({ type: 'buyPerk', perk: 'continue' });
     expect(e1).toEqual([
       { type: 'PerkBought', perk: 'continue', price: 15 },
-      { type: 'LevelStarted', board: g.state.board, timeMs: levelParams(2).timeMs },
+      { type: 'LevelStarted', board: g.state.board, timeMs: levelParams(2, 'easy').timeMs },
     ]);
     expect(g.state.phase).toBe('DOOR_CLOSED');
     expect(g.state.balance).toBe(85);
     expect(g.state.playerLevel).toBe(0);
     expect(g.state.difficultyLevel).toBe(2);
-    expect(g.state.timeLeftMs).toBe(levelParams(2).timeMs);
+    expect(g.state.timeLeftMs).toBe(levelParams(2, 'easy').timeMs);
 
     lose(g);
     const e2 = g.dispatch({ type: 'buyPerk', perk: 'continue' });
@@ -293,6 +293,18 @@ describe('perks', () => {
     expect(g.state.balance).toBe(55);
     expect(g.state.difficultyLevel).toBe(3);
     expect(g.state.perkUses.continue).toBe(2);
+  });
+
+  it('continue keeps hard mode: board stays in 12-18 urinals', () => {
+    const g = mk({ balance: 100 });
+    g.dispatch({ type: 'startGame', difficulty: 'hard' });
+    lose(g);
+    g.dispatch({ type: 'buyPerk', perk: 'continue' });
+    expect(g.state.difficulty).toBe('hard');
+    expect(g.state.difficultyLevel).toBe(2);
+    expect(g.state.board.length).toBeGreaterThanOrEqual(12);
+    expect(g.state.board.length).toBeLessThanOrEqual(18);
+    expect(g.state.board.length).toBe(levelParams(2, 'hard').urinals);
   });
 
   it('continue with too little balance -> PerkRejected, state unchanged', () => {
@@ -346,23 +358,23 @@ describe('level counters', () => {
     g.dispatch({ type: 'buyPerk', perk: 'continue' });
     expect(g.state.playerLevel).toBe(2);
     expect(g.state.difficultyLevel).toBe(6);
-    expect(g.state.levelTimeMs).toBe(levelParams(6).timeMs);
+    expect(g.state.levelTimeMs).toBe(levelParams(6, 'easy').timeMs);
   });
 
-  it("startGame('hard') starts at difficultyLevel 15", () => {
+  it("startGame('hard') starts at difficultyLevel 1", () => {
     const g = mk();
     g.dispatch({ type: 'startGame', difficulty: 'hard' });
     expect(g.state.difficulty).toBe('hard');
-    expect(g.state.difficultyLevel).toBe(15);
+    expect(g.state.difficultyLevel).toBe(1);
     expect(g.state.playerLevel).toBe(0);
-    expect(g.state.levelTimeMs).toBe(levelParams(15).timeMs);
-    expect(g.state.board.length).toBe(levelParams(15).urinals);
+    expect(g.state.levelTimeMs).toBe(levelParams(1, 'hard').timeMs);
+    expect(g.state.board.length).toBe(levelParams(1, 'hard').urinals);
   });
 
-  it("startGame('medium') starts at difficultyLevel 8", () => {
+  it("startGame('medium') starts at difficultyLevel 1", () => {
     const g = mk();
     g.dispatch({ type: 'startGame', difficulty: 'medium' });
-    expect(g.state.difficultyLevel).toBe(8);
+    expect(g.state.difficultyLevel).toBe(1);
   });
 });
 
@@ -659,14 +671,14 @@ describe('pickUrinal on gap, child and parent', () => {
 });
 
 describe('dynamic events (mop)', () => {
-  /** Hard run (level 15, mop unlocked) whose first level has one mop that will apply. */
+  /** Hard run (all dynamic kinds unlocked from L1) whose first level has one mop that will apply. */
   function withMop(balance = 0): { g: Game; ev: ScheduledEvent } {
     for (let seed = 1; seed <= 500; seed++) {
       const g = mk({ seed, balance });
       g.dispatch({ type: 'startGame', difficulty: 'hard' });
       g.dispatch({ type: 'openDoor' });
       const ev = g.state.pending[0];
-      if (ev && applyEvent(g.state.board, ev, createRng(0))) return { g, ev };
+      if (ev && ev.kind === 'mop' && applyEvent(g.state.board, ev, createRng(0))) return { g, ev };
     }
     throw new Error('no seed with a mop');
   }
@@ -803,7 +815,7 @@ describe('dynamic events (mop)', () => {
   it('a telegraph at elapsed 0 (short level) is emitted by openDoor itself, once, 1500 ms before Applied', () => {
     let found = false;
     for (let seed = 1; seed <= 200 && !found; seed++) {
-      const g = mk({ seed, balance: 1e12 });
+      const g = mk({ seed, balance: 1e15 });
       g.dispatch({ type: 'startGame', difficulty: 'hard' });
       while (g.state.difficultyLevel < 45) g.dispatch({ type: 'skipLevel' });
       expect(g.state.levelTimeMs).toBe(3000);
@@ -836,7 +848,7 @@ describe('dynamic events (arrive, leave)', () => {
   /** Hard run skipped to level >= 24; returns the first level whose first pending event matches. */
   function find(want: (g: Game, ev: ScheduledEvent) => boolean): { g: Game; ev: ScheduledEvent } {
     for (let seed = 1; seed <= 600; seed++) {
-      const g = mk({ seed, balance: 1e12 });
+      const g = mk({ seed, balance: 1e15 });
       g.dispatch({ type: 'startGame', difficulty: 'hard' });
       while (g.state.difficultyLevel < 24) g.dispatch({ type: 'skipLevel' });
       g.dispatch({ type: 'openDoor' });
@@ -864,5 +876,29 @@ describe('dynamic events (arrive, leave)', () => {
     const expected = evaluatePick(g.state.board, ev.index);
     const evs = g.dispatch({ type: 'pickUrinal', index: ev.index });
     expect(evs[0]!.type).toBe(expected.kind === 'best' ? 'PickedBest' : 'PickedWorse');
+  });
+});
+
+describe('mode-aware boards', () => {
+  it('hard: first board has at least 12 urinals', () => {
+    const g = mk();
+    const ev = g.dispatch({ type: 'startGame', difficulty: 'hard' });
+    const started = ev.find((e) => e.type === 'LevelStarted');
+    expect(started?.type === 'LevelStarted' && started.board.length).toBeGreaterThanOrEqual(12);
+  });
+
+  it('easy: 50 solved boards stay small, simple and static', () => {
+    const g = mk({ seed: 7 });
+    g.dispatch({ type: 'startGame', difficulty: 'easy' });
+    const banned = ['shy', 'splasher', 'parent', 'child', 'outOfOrder'];
+    for (let n = 0; n < 50; n++) {
+      expect(g.state.board.length).toBeLessThanOrEqual(6);
+      for (const s of g.state.board) expect(banned).not.toContain(s.occupant?.kind);
+      const ev = g.dispatch({ type: 'openDoor' });
+      for (let k = 0; k < 20; k++) ev.push(...g.dispatch({ type: 'tick', dtMs: 100 }));
+      expect(ev.some((e) => e.type === 'Telegraphed')).toBe(false);
+      g.dispatch({ type: 'pickUrinal', index: bestIndex(g) });
+      g.dispatch({ type: 'nextLevel' });
+    }
   });
 });

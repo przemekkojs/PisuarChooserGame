@@ -1,5 +1,6 @@
 import { createRng } from '../src/rng';
 import { levelParams } from '../src/difficulty';
+import type { Difficulty } from '../src/difficulty';
 import { generateBoard } from '../src/generator';
 import { evaluatePick } from '../src/scoring';
 
@@ -28,11 +29,11 @@ export interface LevelStats {
 }
 
 export const SEEDS = 200;
-const LEVEL1_TIME = levelParams(1).timeMs;
+const LEVEL1_TIME = levelParams(1, 'hard').timeMs;
 
 /** Stats for one level: uniform random pick among free urinals, averaged over fixed seeds. */
-export function levelStats(level: number, seeds = SEEDS): LevelStats {
-  const p = levelParams(level);
+export function levelStats(level: number, seeds = SEEDS, mode: Difficulty = 'hard'): LevelStats {
+  const p = levelParams(level, mode);
   let hits = 0;
   let picks = 0;
   let deltaSum = 0;

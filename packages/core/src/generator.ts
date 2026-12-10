@@ -116,14 +116,23 @@ function fallbackBoard(p: LevelParams): Board {
   return board;
 }
 
+/** Like generateBoard, but also says whether the deterministic fallback was used (balance tests). */
+export function generateBoardInfo(
+  params: LevelParams,
+  rng: Rng,
+  w: CostWeights = DEFAULT_WEIGHTS,
+): { board: Board; fallback: boolean } {
+  for (let attempt = 0; attempt < LEVELS.maxGenerateAttempts; attempt++) {
+    const board = randomBoard(params, rng);
+    if (board && isValidBoard(board, w)) return { board, fallback: false };
+  }
+  return { board: fallbackBoard(params), fallback: true };
+}
+
 export function generateBoard(
   params: LevelParams,
   rng: Rng,
   w: CostWeights = DEFAULT_WEIGHTS,
 ): Board {
-  for (let attempt = 0; attempt < LEVELS.maxGenerateAttempts; attempt++) {
-    const board = randomBoard(params, rng);
-    if (board && isValidBoard(board, w)) return board;
-  }
-  return fallbackBoard(params);
+  return generateBoardInfo(params, rng, w).board;
 }

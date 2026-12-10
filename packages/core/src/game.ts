@@ -3,7 +3,7 @@ import { pickReason } from './reason';
 import type { PickReason } from './reason';
 import type { Difficulty, DynamicKind } from './difficulty';
 import type { PerkType } from './perks';
-import { levelParams, startDifficultyLevel } from './difficulty';
+import { MODES, levelParams, startDifficultyLevel } from './difficulty';
 import { generateBoard } from './generator';
 import { createRng } from './rng';
 import { evaluatePick, occupiedPenaltyMs } from './scoring';
@@ -104,7 +104,7 @@ export function createGame(opts: GameOptions): Game {
   let tickRemainder = 0;
 
   function newBoard(difficultyLevel: number): GameEvent {
-    const params = levelParams(difficultyLevel);
+    const params = levelParams(difficultyLevel, s.difficulty);
     s.difficultyLevel = difficultyLevel;
     s.board = generateBoard(params, rng);
     s.levelTimeMs = params.timeMs;
@@ -195,7 +195,8 @@ export function createGame(opts: GameOptions): Game {
       }
       if (elapsed < ev.applyAtMs) continue;
       s.pending = s.pending.filter((p) => p !== ev);
-      const next = applyEvent(s.board, ev, rng, s.difficultyLevel);
+      // Internal level (run level + mode offset), consistent with levelParams.
+      const next = applyEvent(s.board, ev, rng, s.difficultyLevel + MODES[s.difficulty].levelOffset);
       if (next) {
         s.board = next;
         out.push({ type: 'Applied', id: ev.id, kind: ev.kind, index: ev.index, board: copyBoard(next) });
@@ -227,7 +228,7 @@ export function createGame(opts: GameOptions): Game {
         s.phase = 'PLAYING';
         s.timeLeftMs = s.levelTimeMs;
         tickRemainder = 0;
-        s.pending = planEvents(s.board, levelParams(s.difficultyLevel), s.levelTimeMs, rng, nextEventId);
+        s.pending = planEvents(s.board, levelParams(s.difficultyLevel, s.difficulty), s.levelTimeMs, rng, nextEventId);
         // A telegraph at elapsed 0 (short levels) goes out with the door, keeping the full TELEGRAPH_MS warning.
         return [{ type: 'DoorOpening' }, ...advanceEvents()];
       }

@@ -1,4 +1,4 @@
-import { applyEvent, createRng, generateBoard, levelParams, startDifficultyLevel } from '@pisuar/core';
+import { applyEvent, createRng, generateBoard, levelParams } from '@pisuar/core';
 import type { Board, DynamicKind, Rng, ScheduledEvent } from '@pisuar/core';
 
 /** A single change the menu toilet went through; `board` is the new state. */
@@ -70,15 +70,23 @@ function kindOrder(board: Board, rng: Rng): DynamicKind[] {
 const MAX_ATTEMPTS = 6;
 
 /**
- * Deterministic toilet for the start menu backdrop. Starts from a 'hard' board.
- * levelParams yields a fixed slot count for that level (10 for 'hard') and the
- * generator cannot be fitted to another length without breaking pairs/validity,
- * so the board keeps its own length and the scene must read `board.length`.
+ * Backdrop board: a mid-run medium board (10 urinals, 4 people, 1 out of order),
+ * close to the pre-modes backdrop. Run openers are deliberately packed (mode
+ * warm-up: 2 free urinals), which leaves no clean free slot for the mop.
+ */
+const MENU_MODE = 'medium';
+const MENU_LEVEL = 9;
+
+/**
+ * Deterministic toilet for the start menu backdrop (see MENU_MODE / MENU_LEVEL).
+ * levelParams yields a fixed slot count for that level and the generator cannot
+ * be fitted to another length without breaking pairs/validity, so the board keeps
+ * its own length and the scene must read `board.length`.
  */
 export function createMenuToilet(seed: number): MenuToilet {
   const rng = createRng(seed);
-  const level = startDifficultyLevel('hard');
-  let board = generateBoard(levelParams(level), rng);
+  const level = MENU_LEVEL;
+  let board = generateBoard(levelParams(level, MENU_MODE), rng);
   let nextId = 1;
   return {
     get board() {

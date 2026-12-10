@@ -64,3 +64,33 @@ describe('storage', () => {
     await expect(s.save(DEFAULT)).resolves.toBeUndefined();
   });
 });
+
+describe('storage v2 migration', () => {
+  const V1 = 'pisuar-chooser-save-v1';
+  function mem(entries: Record<string, string>) {
+    const m = new Map(Object.entries(entries));
+    return { m, get: async (k: string) => m.get(k) ?? null, set: async (k: string, v: string) => void m.set(k, v) };
+  }
+  it('key constants', async () => {
+    const mod = await import('../src/storage');
+    expect(mod.STORAGE_KEY).toBe('pisuar-chooser-save-v2');
+    expect(mod.LEGACY_KEYS).toEqual([V1]);
+  });
+  it('v1 -> keeps balance, zeroes records', async () => {
+    const b = mem({ [V1]: JSON.stringify({ balance: 900, records: { easy: 40, medium: 20, hard: 7 } }) });
+    expect(await createStorage(b).load()).toEqual({ balance: 900, records: { easy: 0, medium: 0, hard: 0 } });
+  });
+  it('v2 present -> used as is (ignores v1)', async () => {
+    const v2 = { balance: 5, records: { easy: 1, medium: 2, hard: 3 } };
+    const b = mem({ [STORAGE_KEY]: JSON.stringify(v2), [V1]: JSON.stringify({ balance: 900, records: {} }) });
+    expect(await createStorage(b).load()).toEqual(v2);
+  });
+  it('garbage v1 -> defaults', async () => {
+    expect(await createStorage(mem({ [V1]: '{nope' })).load()).toEqual(DEFAULT);
+  });
+  it('save writes v2 only', async () => {
+    const b = mem({});
+    await createStorage(b).save({ balance: 1, records: { easy: 0, medium: 0, hard: 0 } });
+    expect([...b.m.keys()]).toEqual([STORAGE_KEY]);
+  });
+});

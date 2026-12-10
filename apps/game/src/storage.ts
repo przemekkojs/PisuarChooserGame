@@ -1,6 +1,9 @@
 import type { Difficulty } from '@pisuar/core';
 
-export const STORAGE_KEY = 'pisuar-chooser-save-v1';
+export const STORAGE_KEY = 'pisuar-chooser-save-v2';
+/** Older save keys, oldest first. On bump, append the previous STORAGE_KEY here. */
+const RECORDS_RESET_KEY = 'pisuar-chooser-save-v1';
+export const LEGACY_KEYS: readonly string[] = ['pisuar-chooser-save-v1'];
 
 export interface Saved {
   balance: number;
@@ -42,8 +45,17 @@ export function createStorage(backend: StorageBackend): Storage {
     async load() {
       try {
         const raw = await backend.get(STORAGE_KEY);
-        if (raw === null) return defaults();
-        return coerce(JSON.parse(raw));
+        if (raw !== null) return coerce(JSON.parse(raw));
+        // Migrate from the newest legacy save present.
+        for (let i = LEGACY_KEYS.length - 1; i >= 0; i--) {
+          const key = LEGACY_KEYS[i]!;
+          const old = await backend.get(key);
+          if (old === null) continue;
+          const saved = coerce(JSON.parse(old));
+          // v1 records predate per-mode difficulty, so they are not comparable.
+          return key === RECORDS_RESET_KEY ? { ...saved, records: defaults().records } : saved;
+        }
+        return defaults();
       } catch {
         return defaults();
       }
