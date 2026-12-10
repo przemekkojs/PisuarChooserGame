@@ -6,7 +6,7 @@ const POSES: Pose[] = ['idle', 'happy', 'slip', 'sick', 'stare', 'brawl', 'needy
 
 describe('rigData', () => {
   it('has valid parts for every kind', () => {
-    expect(RIG_KINDS).toHaveLength(7);
+    expect(RIG_KINDS).toHaveLength(8);
     for (const k of RIG_KINDS) {
       expect(RIGS[k].w).toBeGreaterThan(0);
       expect(RIGS[k].h).toBeGreaterThan(0);

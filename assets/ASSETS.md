@@ -29,6 +29,9 @@ Grafika to **ręcznie utrzymywane pliki SVG** (art pass 1: postacie jako wycinan
 | `hero_body` | `assets/hero_body.svg` | 120×300, SVG | Tułów, nogi i buty (z cieniem pod stopami): bohater | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
 | `hero_head` | `assets/hero_head.svg` | 110×110, SVG | Głowa z twarzą (oczy-kropki, brwi, usta) i fryzurą/czapką: bohater | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
 | `hero_arm` | `assets/hero_arm.svg` | 40×150, SVG | Ręka zwisająca z barku, dłoń na dole; prawa ręka = ten sam obraz odbity: bohater | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `heroPeed_body` | `assets/heroPeed_body.svg` | 120×300, SVG | Tułów bohatera z żółtą mokrą plamą od krocza w dół obu nogawek i kroplami | Część rigu `heroPeed` na ekranie „Zsikałeś się!” (`SummaryOverlay`). Ten sam układ co `hero_body`. |
+| `heroPeed_head` | `assets/heroPeed_head.svg` | 110×110, SVG | Głowa bohatera: zaciśnięte oczy, brwi mocno w dół, otwarty grymas, kropla potu | Część rigu `heroPeed`. Ten sam układ co `hero_head`. |
+| `heroPeed_arm` | `assets/heroPeed_arm.svg` | 40×150, SVG | Kopia `hero_arm` | Część rigu `heroPeed`. |
 | `plain_body` | `assets/plain_body.svg` | 120×300, SVG | Tułów, nogi i buty (z cieniem pod stopami): zwykły (`plain`) | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
 | `plain_head` | `assets/plain_head.svg` | 110×110, SVG | Głowa z twarzą (oczy-kropki, brwi, usta) i fryzurą/czapką: zwykły (`plain`) | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
 | `plain_arm` | `assets/plain_arm.svg` | 40×150, SVG | Ręka zwisająca z barku, dłoń na dole; prawa ręka = ten sam obraz odbity: zwykły (`plain`) | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |

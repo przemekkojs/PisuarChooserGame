@@ -1,7 +1,7 @@
 import type { OccupantKind } from '@pisuar/core';
 
-export type RigKind = 'hero' | 'plain' | 'smelly' | 'child' | 'parent' | 'shy' | 'splasher';
-export const RIG_KINDS: readonly RigKind[] = ['hero', 'plain', 'smelly', 'child', 'parent', 'shy', 'splasher'];
+export type RigKind = 'hero' | 'heroPeed' | 'plain' | 'smelly' | 'child' | 'parent' | 'shy' | 'splasher';
+export const RIG_KINDS: readonly RigKind[] = ['hero', 'heroPeed', 'plain', 'smelly', 'child', 'parent', 'shy', 'splasher'];
 
 export type PartName = 'body' | 'head' | 'armL' | 'armR';
 export const PART_NAMES: readonly PartName[] = ['body', 'head', 'armL', 'armR'];
@@ -32,6 +32,7 @@ const adult = (): RigSpec => ({ w: ADULT_W, h: BOX_H, parts: layout(0, 1) });
 
 export const RIGS: Record<RigKind, RigSpec> = {
   hero: { w: 220, h: BOX_H, parts: layout(30, 1) },
+  heroPeed: { w: 220, h: BOX_H, parts: layout(30, 1) },
   plain: adult(),
   smelly: adult(),
   parent: adult(),
