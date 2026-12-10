@@ -86,3 +86,47 @@ Nie. Pierwszą parę blokuje reguła budżetu w `difficulty.ts` (`people ≥ 3` 
 
 ### Ograniczenie (do decyzji gracza)
 Od poz. 27 skład jest stały (6 osób: para, 1 śmierdzący, 1 nieśmiały, 1 chlapacz, 1 zwykły; 2 mokre + 1 siki): limit osób przy 18 pisuarach to 6, więc wzrost `smellyEvery`/`shyEvery`/`splasherEvery` (2. sztuka od poz. 25/32/36) nie ma miejsca. Trudność rośnie wtedy tylko przez czas (do poz. 41). Zmiana wymagałaby wyższego `peopleShare` (więcej osób = mniej wolnych = łatwiej) — poza zakresem tej poprawki.
+
+## Tryby trudności — balans per tryb (difficulty modes, Task 3)
+Symulacja: `npm run sim -w packages/core -- --mode <easy|medium|hard>` (200 ziaren, poziomy 1..60). `balance.test.ts` sprawdza teraz każdy niezmiennik osobno dla easy / medium / hard (`describe.each`).
+
+### Pierwsza plansza (losowy wybór wśród wolnych)
+| tryb | pisuary | osoby | specjalni | para | nieczynne | mokre | siki | wolne | P(best) | przed strojeniem |
+|---|---|---|---|---|---|---|---|---|---|---|
+| easy | 3 | 1 | 0 | 0 | 0 | 0 | 0 | 2 | **0.500** | 0.500 |
+| medium | 6 | 3 | 1 śm. | 0 | 1 | 1 | 0 | 2 | **0.500** | 0.337 |
+| hard | 12 | 8 | śm. + nieśm. + chlapacz | 1 | 1 | 3 | 1 | 2 | **0.500** | 0.167 |
+
+### Zmiany
+- **Rozgrzewka (`MODES[m].warmup`, difficulty.ts)** — nowe pokrętło per tryb: liczba wolnych pisuarów jest ograniczona do `startFree + floor((poziom_biegu − 1) / freeEvery)`, a nadmiarowe miejsca dostają dodatkowe osoby (zwykłe, w limicie specjalnych). Medium i hard: `{ startFree: 2, freeEvery: 2 }`; easy bez rozgrzewki (naturalnie 2 wolne). P(trafienia) ≈ 1 / liczba wolnych (najlepszy jest prawie zawsze jeden), więc cel ≥ 40% na 1. planszy wymaga dokładnie 2 wolnych — przy 6 / 12 pisuarach nie da się tego osiągnąć samym `levelOffset`. Parę ocenia się na gęstości naturalnej (przed dopełnieniem), więc hard 1 ma parę + chlapacza na 12 pisuarach.
+- Skutek: medium dochodzi do naturalnej gęstości na poz. 5 (4 wolne, potem rośnie z liczbą pisuarów), hard na poz. 17 (10 wolnych: liczba osób 8 → 7 na poz. 15 → 6 na poz. 17). Trudność rośnie płynnie (hard: 2.00, 3.13, 4.35, 5.68, 7.14, 8.75, 10.53, 12.50, 14.71 na poz. 1, 3, 5, …, 17).
+- **`outOfOrderEvery` 52 → ∞** (config.ts): drugi nieczynny pisuar (poziom wewnętrzny 61 = medium 53 / hard 45) zabierał wolne miejsce i obniżał trudność o 14% / 10%. Teraz zawsze dokładnie jeden; po limicie pisuarów spada już tylko czas (do 3000 ms).
+- `levelOffset` bez zmian (easy 0, medium 8, hard 16): odpowiadają za skład (specjalni, podłogi, zdarzenia), nie za P(trafienia).
+- Tło menu (`apps/game/src/scene/menuToilet.ts`) brało planszę hard 1; po rozgrzewce jest ona zbyt pełna (8/12, wszystkie wolne podłogi szybko mokre → mop nigdy) i test `menuToilet` padał. Tło używa teraz medium poz. 9 (10 pisuarów, 4 osoby) — jak przed trybami.
+
+### Wybrane poziomy po strojeniu
+| tryb | lvl | pisuary | osoby | wolne | czas ms | P(best) | trudność |
+|---|---|---|---|---|---|---|---|
+| easy | 1 | 3 | 1 | 2 | 15000 | 0.500 | 2.00 |
+| easy | 10 | 6 | 2 | 4 | 12300 | 0.250 | 4.88 |
+| easy | 30 | 6 | 2 | 4 | 6300 | 0.250 | 9.52 |
+| easy | 60 | 6 | 2 | 4 | 3000 | 0.250 | 20.00 |
+| medium | 1 | 6 | 3 | 2 | 15000 | 0.500 | 2.00 |
+| medium | 5 | 8 | 3 | 4 | 13800 | 0.250 | 4.35 |
+| medium | 10 | 10 | 4 | 5 | 12300 | 0.200 | 6.10 |
+| medium | 30 | 12 | 4 | 7 | 6300 | 0.143 | 16.67 |
+| medium | 60 | 12 | 4 | 7 | 3000 | 0.143 | 35.00 |
+| hard | 1 | 12 | 8 | 2 | 15000 | 0.500 | 2.00 |
+| hard | 5 | 14 | 8 | 4 | 13800 | 0.250 | 4.35 |
+| hard | 10 | 16 | 8 | 6 | 12300 | 0.167 | 7.32 |
+| hard | 17 | 18 | 6 | 10 | 10200 | 0.100 | 14.71 |
+| hard | 30 | 18 | 6 | 10 | 6300 | 0.100 | 23.81 |
+| hard | 60 | 18 | 6 | 10 | 3000 | 0.100 | 50.00 |
+
+### Fallback generatora
+Nowy `generateBoardInfo` (generator.ts) zwraca też flagę `fallback`; `generateBoard` bez zmian zachowania. Próg testu: < 1% plansz na każdym poziomie 1..60 (200 ziaren) w każdym trybie, plus hard 1 na 1000 ziarnach. Zmierzone: **0 / 12000** plansz w każdym trybie, hard 1: **0 / 1000**. Wcześniej nie było testu odsetka fallbacku (brief mówi o „istniejącym progu” — nie istniał, 1% ustalony tutaj).
+
+### Ograniczenia / uwagi
+- Dwa niezmienniki „długiej krzywej” obejmują tylko medium i hard: P(poz. 30) ≤ 20% (easy: 0.250 — przy 6 pisuarach wymagałoby 1 osoby na 5 wolnych) oraz mokra podłoga na ≥ 40% plansz na poz. 15..40 (easy: 2 osoby → limit 1 efektu, od poz. 10 są to siki). Oba wynikają z limitu 6 pisuarów w easy.
+- Hard 1 ma ten sam wskaźnik trudności co easy 1 (2.00): wskaźnik liczy tylko losowy wybór i czas; hard jest trudniejszy treścią (para, chlapacz, 4 efekty) i rośnie szybciej.
+- `dynamicMax` liczy się z poziomu wewnętrznego: 2 zdarzenia od medium poz. 22 / hard poz. 14 (easy nigdy). Symulacja nie modeluje zdarzeń; zostawione bez zmian (zgodne z regułą „poziom wewnętrzny steruje wzrostem”).

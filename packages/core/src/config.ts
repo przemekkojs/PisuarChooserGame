@@ -50,11 +50,12 @@ export const LEVELS = {
   /** Splashers: +1 every splasherEvery levels after unlock. */
   splasherEvery: 20,
   /**
-   * Out-of-order urinals: +1 every outOfOrderEvery levels after unlock. 52 means
-   * effectively one out-of-order urinal from L9 on: each extra one removes a free
-   * slot, raising P(hit) (it eases the game) and breaking difficulty monotonicity.
+   * Out-of-order urinals: +1 every outOfOrderEvery levels after unlock. Infinity
+   * means exactly one out-of-order urinal from L9 on: each extra one removes a free
+   * slot, raising P(hit) (it eases the game) and breaking difficulty monotonicity
+   * (with mode offsets 52 gave a 2nd one at medium L53 / hard L45).
    */
-  outOfOrderEvery: 52,
+  outOfOrderEvery: Number.POSITIVE_INFINITY,
   baseTimeMs: 15000,
   minTimeMs: 3000,
   timeStepMs: 300,

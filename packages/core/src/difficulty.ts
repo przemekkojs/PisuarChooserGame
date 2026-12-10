@@ -38,6 +38,13 @@ export interface ModeSpec {
   outOfOrder: boolean;
   floors: readonly ('wet' | 'pee')[];
   dynamic: readonly DynamicKind[];
+  /**
+   * Opening warm-up: free urinals are capped at startFree + floor((runLevel - 1) / freeEvery);
+   * the urinals above the cap get extra (plain-budget) people. Keeps the first board
+   * winnable by a random pick (2 free = 50%) in dense modes, then free slots grow
+   * each freeEvery boards until the mode's natural density takes over.
+   */
+  warmup?: { startFree: number; freeEvery: number };
 }
 
 /** Per-mode allow-lists and ranges (spec: difficulty modes, builder-check answers). */
@@ -51,11 +58,13 @@ export const MODES: Record<Difficulty, ModeSpec> = {
     minUrinals: 6, maxUrinals: 12, levelOffset: 8,
     specials: ['smelly', 'shy'], pair: false, outOfOrder: true,
     floors: ['wet', 'pee'], dynamic: ['mop', 'leave'],
+    warmup: { startFree: 2, freeEvery: 2 },
   },
   hard: {
     minUrinals: 12, maxUrinals: 18, levelOffset: 16,
     specials: ['smelly', 'shy', 'splasher'], pair: true, outOfOrder: true,
     floors: ['wet', 'pee'], dynamic: ['mop', 'leave', 'arrive'],
+    warmup: { startFree: 2, freeEvery: 2 },
   },
 };
 
@@ -104,14 +113,23 @@ export function levelParams(difficultyLevel: number, mode: Difficulty): LevelPar
     spec.maxUrinals,
     Math.max(spec.minUrinals, spec.minUrinals + Math.floor((runLevel - 1) / LEVELS.urinalEvery)),
   );
-  const people = Math.min(urinals - 2, Math.max(1, Math.round(urinals * LEVELS.peopleShare)));
+  const basePeople = Math.min(urinals - 2, Math.max(1, Math.round(urinals * LEVELS.peopleShare)));
   const outOfOrder = spec.outOfOrder
-    ? Math.max(0, Math.min(urinals - 2 - people, growth(level, LEVELS.unlock.outOfOrder, LEVELS.outOfOrderEvery)))
+    ? Math.max(0, Math.min(urinals - 2 - basePeople, growth(level, LEVELS.unlock.outOfOrder, LEVELS.outOfOrderEvery)))
     : 0;
   // Pair = child + gap + parent (3 slots, 2 people); at least 4 slots stay free (2 is the hard minimum; 4 keeps pHit low enough for balance).
   // Looser budgets (2-3 free) raise pHit and break the balance test's non-decreasing difficulty at L9/L11.
+  // Judged on the natural density (before the warm-up fill below).
   const pairs: 0 | 1 =
-    spec.pair && level >= LEVELS.unlock.pair && urinals >= 5 && people >= 3 && urinals - people - 1 - outOfOrder >= 4 ? 1 : 0;
+    spec.pair && level >= LEVELS.unlock.pair && urinals >= 5 && basePeople >= 3 && urinals - basePeople - 1 - outOfOrder >= 4
+      ? 1
+      : 0;
+  // Warm-up: fill urinals above the free cap with extra people (free never drops below 2).
+  const naturalFree = urinals - basePeople - outOfOrder - pairs;
+  const maxFree = spec.warmup
+    ? Math.max(2, spec.warmup.startFree + Math.floor((runLevel - 1) / spec.warmup.freeEvery))
+    : naturalFree;
+  const people = basePeople + Math.max(0, naturalFree - maxFree);
   // Person subsets share one cap: pair members are never special, and with
   // 2+ people at least one plain person always remains (spec 6).
   const specialCap = Math.max(0, people >= 2 ? people - 1 - 2 * pairs : people);
