@@ -17,7 +17,7 @@ describe('asset manifest', () => {
   it('has all required keys', () => {
     expect(Object.keys(ASSET_MANIFEST.images).sort()).toEqual(
       [
-        'bg_floor', 'bg_wall', 'cleaner', 'door', 'floor_pee', 'floor_wet', 'hand', 'hero', 'hero_wet',
+        'bg_floor', 'bg_wall', 'cleaner', 'door', 'floor_pee', 'floor_wet', 'gift_box', 'hand', 'hero', 'hero_wet',
         'person_late', 'shadow', 'urinal', 'urinal_oos', ...PART_KEYS,
       ].sort(),
     );

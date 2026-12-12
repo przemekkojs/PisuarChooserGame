@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+<!-- Gift box: purple body, gold ribbon and bow. Placeholder art. -->
+<path d="M26 70 L134 70 L134 142 L26 142 Z" fill="#8e44ad"/>
+<path d="M112 72 L134 72 L134 142 L112 142 Z" fill="#6c3483"/>
+<path d="M18 48 L142 48 L142 72 L18 72 Z" fill="#9b59b6"/>
+<path d="M68 48 L92 48 L92 142 L68 142 Z" fill="#f5c542"/>
+<path d="M26 70 L134 70 L134 142 L26 142 Z" fill="none" stroke="#0b0d12" stroke-width="6" stroke-linejoin="round"/>
+<path d="M18 48 L142 48 L142 72 L18 72 Z" fill="none" stroke="#0b0d12" stroke-width="6" stroke-linejoin="round"/>
+<path d="M68 48 L92 48 L92 142 L68 142 Z" fill="none" stroke="#0b0d12" stroke-width="6" stroke-linejoin="round"/>
+<path d="M80 46 Q50 4 40 28 Q36 46 80 46 Z" fill="#f5c542" stroke="#0b0d12" stroke-width="6" stroke-linejoin="round"/>
+<path d="M80 46 Q110 4 120 28 Q124 46 80 46 Z" fill="#f5c542" stroke="#0b0d12" stroke-width="6" stroke-linejoin="round"/>
+</svg>
