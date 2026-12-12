@@ -22,3 +22,5 @@ export type { PickReason } from './reason';
 export { emptyInventory, buyItem } from './inventory';
 export type { Inventory } from './inventory';
 export { hintIndices, plugsWeights, mopBoard } from './powerUps';
+export { GIFT_EVERY, rollGift, applyPrize } from './gifts';
+export type { GiftPrize } from './gifts';

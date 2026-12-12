@@ -11,6 +11,7 @@ import { applyEvent, copyBoard, planEvents, TELEGRAPH_MS } from './events';
 import type { ScheduledEvent } from './events';
 import { FREEZE_MS, SHOP } from './economy';
 import type { PowerUpId, ShopItemId } from './economy';
+import { GIFT_EVERY } from './gifts';
 import { buyItem } from './inventory';
 import type { Inventory } from './inventory';
 import { hintIndices, mopBoard, plugsWeights } from './powerUps';
@@ -47,6 +48,8 @@ export type GameEvent =
   | { type: 'FreezeEnded' }
   /** Pants used on the summary: the run goes on with the next board. */
   | { type: 'Continued' }
+  /** A mystery box was earned (every GIFT_EVERY solved boards); total = boxes this run. */
+  | { type: 'GiftWon'; total: number }
   | { type: 'NewRecord'; difficulty: Difficulty; level: number }
   | { type: 'Paused' }
   | { type: 'Resumed' }
@@ -77,6 +80,10 @@ export interface GameState {
   hint: number[] | null;
   /** Nose plugs active on the current board: scoring and reasons use plugsWeights(). */
   plugs: boolean;
+  /** Boards solved since the last mystery box (free-urinal picks only). */
+  solvedSinceGift: number;
+  /** Mystery boxes earned this run. */
+  giftsWon: number;
   /** Stored record for the current difficulty. */
   record: number;
   /** True while the run is paused; all gameplay commands are ignored. */
@@ -119,6 +126,8 @@ export function createGame(opts: GameOptions): Game {
     frozenMs: 0,
     hint: null,
     plugs: false,
+    solvedSinceGift: 0,
+    giftsWon: 0,
     record: records.easy,
     paused: false,
     endedByPlayer: false,
@@ -264,6 +273,12 @@ export function createGame(opts: GameOptions): Game {
       records[s.difficulty] = s.playerLevel;
       ev.push({ type: 'NewRecord', difficulty: s.difficulty, level: s.playerLevel });
     }
+    s.solvedSinceGift += 1;
+    if (s.solvedSinceGift >= GIFT_EVERY) {
+      s.solvedSinceGift = 0;
+      s.giftsWon += 1;
+      ev.push({ type: 'GiftWon', total: s.giftsWon });
+    }
     ev.push(...endFreeze());
     return ev;
   }
@@ -335,6 +350,8 @@ export function createGame(opts: GameOptions): Game {
         s.difficulty = cmd.difficulty;
         s.record = records[cmd.difficulty];
         s.playerLevel = 0;
+        s.solvedSinceGift = 0;
+        s.giftsWon = 0;
         s.paused = false;
         s.endedByPlayer = false;
         return [newBoard(startDifficultyLevel(cmd.difficulty))];
