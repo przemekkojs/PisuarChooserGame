@@ -8,4 +8,8 @@ describe('backAction', () => {
     expect(backAction('summary', false)).toBe('summaryOk');
     expect(backAction('start', false)).toBe('exit');
   });
+  it('closes the shop, from the menu or a run', () => {
+    expect(backAction('shop', false)).toBe('closeShop');
+    expect(backAction('shop', true)).toBe('closeShop');
+  });
 });

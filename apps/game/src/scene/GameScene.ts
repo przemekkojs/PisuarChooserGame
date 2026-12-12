@@ -1,15 +1,15 @@
 import Phaser from 'phaser';
-import type { Board, Command, DynamicKind, Game, GameEvent, GameState, Slot } from '@pisuar/core';
+import type { Board, Command, DynamicKind, Game, GameEvent, GameState, PowerUpId, Slot } from '@pisuar/core';
 import type { Session } from '../session';
 import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
 import { contains, floorStripH, hitIndex, standRect, urinalRects, type Rect } from './layout';
 import { actualLoss, formatTime, hudModel } from './format';
-import { TopBar } from './TopBar';
-import { BAR_DEPTH, BAR_H, LEFT_SLOT, insideBar } from './topBarLayout';
-import { skipInfo } from './perkInfo';
+import { TopBar, drawShopIcon } from './TopBar';
+import { BAR_DEPTH, BAR_H, LEFT_SLOT, insideBar, shopIconRect } from './topBarLayout';
+import type { ShopPort, ShopSceneData } from './ShopScene';
 import { audio } from '../audioEngine';
 import { heartState } from '../heart';
-import { cueForEvent } from '../soundCatalog';
+import { cueForEvent, cueForPowerUp } from '../soundCatalog';
 import { backAction } from '../backAction';
 import { onAppHidden, onBackButton } from '../lifecycle';
 import {
@@ -38,6 +38,11 @@ import { RigLayer, rigTexturesReady } from './RigLayer';
 import { rigKindOf } from './rigData';
 import { t } from '../i18n';
 import { cameraShake, motionTween } from './motion';
+import { PowerUpBar } from './PowerUpBar';
+import { HintArrows } from './HintArrows';
+import { FREEZE_TIMER_COLOR, FreezeFx } from './FreezeFx';
+import { drawItemIcon } from './itemIcons';
+import { pantsButtonInfo } from './summaryInfo';
 import { canSkipResult, type ResultKind } from './resultSkip';
 import { heroReaction, occupiedReaction } from './reactionView';
 import type { StartSceneData } from './StartScene';
@@ -67,11 +72,22 @@ const GLYPH_PX = 100;
 const FLOOR_H = IMAGE_SIZES.bg_floor!.h;
 /** Pause button in the top-left corner of the HUD. */
 const PAUSE_RECT: Rect = LEFT_SLOT;
-/** Bottom-right corner, clear of the centred HUD/timer and the urinal row. */
-const SKIP_RECT: Rect = { x: GAME_WIDTH - 32 - 460, y: GAME_HEIGHT - 32 - 110, w: 460, h: 110 };
+/** Shop button next to the pause button. */
+const SHOP_RECT: Rect = shopIconRect('game');
+/** Ignore taps this long after coming back from the shop. */
+const SHOP_RETURN_LOCK_MS = 300;
+/** Power-up icon flash and mop wipe: above the board, below the bar (80) and the overlays. */
+const PU_FX_DEPTH = 60;
+const PU_FLASH_MS = 500;
+const MOP_WIPE_MS = 450;
 /** Centred door, same 700:1100 proportion as the `door` art. */
 // Starts below the big timer under the top bar.
 const DOOR_RECT: Rect = { x: (GAME_WIDTH - 520) / 2, y: 250, w: 520, h: 800 };
+
+/** Compact identity of a hint array for change detection ('' = none). */
+function hintKeyOf(hint: readonly number[] | null): string {
+  return hint ? hint.join(',') : '';
+}
 
 export class GameScene extends Phaser.Scene {
   private run!: Game;
@@ -96,8 +112,20 @@ export class GameScene extends Phaser.Scene {
   private flashFx = new Set<Phaser.GameObjects.GameObject>();
   private highlights!: Phaser.GameObjects.Graphics;
   private door!: Phaser.GameObjects.Container;
-  private skipBg!: Phaser.GameObjects.Graphics;
-  private skipText!: Phaser.GameObjects.Text;
+  private bar!: PowerUpBar;
+  private hintArrows!: HintArrows;
+  private freezeFx!: FreezeFx;
+  /** Big power-up icon flashed over the board (plugs / mop / cleaner); redrawn per use. */
+  private puFlash!: Phaser.GameObjects.Graphics;
+  private mopWipe!: Phaser.GameObjects.Rectangle;
+  /** Small plugs icon beside the result message (pick scored with plugs). */
+  private msgPlugs!: Phaser.GameObjects.Graphics;
+  /** Best urinals of the last pick (hint arrows turn green / red), null while playing. */
+  private hintBest: number[] | null = null;
+  /** `hint` as last drawn (see `hintKeyOf`). */
+  private hintKey = '';
+  /** The next Resumed plays no pop (the shop already played one on closing). */
+  private silentResume = false;
   private topBar!: TopBar;
   private recordAtStart = 0;
   private timerText!: Phaser.GameObjects.Text;
@@ -106,10 +134,12 @@ export class GameScene extends Phaser.Scene {
   private pause!: PauseOverlay;
   private pauseBg!: Phaser.GameObjects.Graphics;
   private pauseText!: Phaser.GameObjects.Text;
+  private shopIcon!: Phaser.GameObjects.Image;
+  /** The shop scene runs on top; this scene is paused (Phaser) under it. */
+  private shopOpen = false;
 
-  /** Ignore taps until this scene time (door animation in progress). */
+  /** Ignore taps until this game-loop time (door animation, just back from the shop); see `loopNow`. */
   private inputLockedUntil = 0;
-  private lastSkipEnabled: boolean | null = null;
   private reactionFx!: ReactionFx;
   private goodBanner!: GoodBanner;
   /** The pending auto-advance after a pick; a tap may cancel it (see `canSkipResult`). */
@@ -140,8 +170,11 @@ export class GameScene extends Phaser.Scene {
     this.markerGlyphs = new Map();
     this.flashFx = new Set();
     this.inputLockedUntil = 0;
-    this.lastSkipEnabled = null;
     this.perf = null;
+    this.shopOpen = false;
+    this.hintBest = null;
+    this.hintKey = '';
+    this.silentResume = false;
   }
 
   create(): void {
@@ -155,6 +188,7 @@ export class GameScene extends Phaser.Scene {
     this.boardTex = this.add.renderTexture(0, 0, width, height).setOrigin(0, 0);
     this.rigLayer = new RigLayer(this);
     this.boardFx = new BoardFx(this);
+    this.freezeFx = new FreezeFx(this, { x: 0, y: BAR_H, w: width, h: height - BAR_H });
     this.markerLayer = this.add.container(0, 0);
     this.reactionFx = new ReactionFx(this, undefined, (rig) => this.rigLayer.isLive(rig));
     this.goodBanner = new GoodBanner(this);
@@ -167,6 +201,7 @@ export class GameScene extends Phaser.Scene {
       this.glyphPools.set(kind, new SlotPool(texts));
     }
     this.highlights = this.add.graphics();
+    this.hintArrows = new HintArrows(this);
     this.door = this.add.container(DOOR_RECT.x, DOOR_RECT.y);
     if (hasTexture(this, 'door')) {
       this.door.add(stretchImage(this, 'door', { x: 0, y: 0, w: DOOR_RECT.w, h: DOOR_RECT.h }));
@@ -181,15 +216,20 @@ export class GameScene extends Phaser.Scene {
       this.door.add(doorG);
     }
 
-    this.skipBg = this.add.graphics();
-    this.skipText = makeText(this, SKIP_RECT.x + SKIP_RECT.w / 2, SKIP_RECT.y + SKIP_RECT.h / 2, 40);
     this.topBar = new TopBar(this);
     this.timerText = makeText(this, width / 2, BAR_H + 70, 100);
-    this.message = makeText(this, width / 2, height - 90, 84).setAlpha(0);
+    // Between the floor strip and the power-up bar.
+    this.message = makeText(this, width / 2, height - 190, 84).setAlpha(0);
+    this.msgPlugs = this.add.graphics().setAlpha(0);
+    drawItemIcon(this.msgPlugs, 'plugs', 0, 0, 70);
+    this.puFlash = this.add.graphics().setDepth(PU_FX_DEPTH).setVisible(false);
+    this.mopWipe = this.add.rectangle(0, 0, 220, 10, 0xffffff, 0.7).setDepth(PU_FX_DEPTH).setVisible(false);
+    this.bar = new PowerUpBar(this);
 
     this.pauseBg = this.add.graphics().setDepth(BAR_DEPTH);
     outlinedRect(this.pauseBg, PAUSE_RECT, PALETTE.button);
     this.pauseText = makeText(this, PAUSE_RECT.x + PAUSE_RECT.w / 2, PAUSE_RECT.y + PAUSE_RECT.h / 2, 56, 'II').setDepth(BAR_DEPTH);
+    this.shopIcon = drawShopIcon(this, SHOP_RECT, PALETTE.button, PALETTE.outline);
     this.pause = new PauseOverlay(this, {
       onResume: () => {
         audio.playCue('btnGreen');
@@ -204,7 +244,9 @@ export class GameScene extends Phaser.Scene {
     this.summary = new SummaryOverlay(this, {
       onContinue: () => {
         audio.playCue('btnYellow');
-        this.dispatch({ type: 'buyPerk', perk: 'continue' });
+        // Owned pants are used; otherwise one is bought at the in-run price first.
+        if (pantsButtonInfo(this.run.state).buyFirst) this.dispatch({ type: 'buy', id: 'pants' });
+        if (this.run.state.inventory.pants > 0) this.dispatch({ type: 'usePowerUp', id: 'pants' });
       },
       onOk: () => {
         audio.playCue('btnGreen');
@@ -223,8 +265,13 @@ export class GameScene extends Phaser.Scene {
     if (perfEnabled(import.meta.env.MODE, window.location.search)) this.perf = new PerfOverlay(this);
     audio.setTheme('game');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      // Leaving the run (e.g. app backgrounded) while the shop is open closes the shop too.
+      if (this.shopOpen) this.scene.stop('ShopScene');
+      this.shopOpen = false;
       audio.setHeart('none');
       audio.setPaused(false);
+      this.freezeFx.reset();
+      audio.restoreMusic();
       offHidden();
       offBack();
       this.perf?.destroy();
@@ -250,8 +297,14 @@ export class GameScene extends Phaser.Scene {
 
   private onTap(x: number, y: number): void {
     if (this.summary.tap(x, y)) return;
+    // Checked before the pause overlay: the shop can also be opened from the pause screen.
+    // Same input lock as the pause button (door opening, just back from the shop).
+    if (this.canShop(this.run.state) && contains(SHOP_RECT, x, y) && this.loopNow() >= this.inputLockedUntil) {
+      this.openShop();
+      return;
+    }
     if (this.pause.tap(x, y)) return;
-    if (this.time.now < this.inputLockedUntil) return;
+    if (this.loopNow() < this.inputLockedUntil) return;
     const s = this.run.state;
     // A tap may skip the wait after a pick (never right away after a wrong one: the reaction explains it).
     if (
@@ -270,8 +323,12 @@ export class GameScene extends Phaser.Scene {
     }
     // The rest of the top bar is not a play area.
     if (insideBar(y)) return;
-    if ((s.phase === 'DOOR_CLOSED' || s.phase === 'PLAYING') && contains(SKIP_RECT, x, y)) {
-      if (skipInfo(s).enabled) this.dispatch({ type: 'skipLevel' });
+    // Bar taps go to the core while the board is played: its answer (used / none) picks the sound.
+    // In LEVEL_RESULT they are ignored (the result-skip tap above already had its turn); the core
+    // would answer 'phase' there, which does not match the icon the player sees.
+    const pu = this.bar.hit(x, y);
+    if (pu) {
+      if (s.phase === 'PLAYING') this.dispatch({ type: 'usePowerUp', id: pu });
       return;
     }
     if (s.phase === 'DOOR_CLOSED') {
@@ -288,8 +345,62 @@ export class GameScene extends Phaser.Scene {
     return !s.paused && (s.phase === 'PLAYING' || s.phase === 'DOOR_CLOSED');
   }
 
+  /** The shop is available while a board is up (door closed or playing), paused or not. */
+  private canShop(s: Readonly<GameState>): boolean {
+    return !this.shopOpen && (s.phase === 'PLAYING' || s.phase === 'DOOR_CLOSED');
+  }
+
+  /**
+   * Opens the shop over the run. The run is paused like with the pause button;
+   * closing the shop resumes it, unless it was already paused before (then the
+   * pause screen is still there). Purchases go through the running game so
+   * its saves (Bought events) keep them.
+   */
+  private openShop(): void {
+    const wasPaused = this.run.state.paused;
+    // Pausing plays its own pop.
+    if (wasPaused) audio.playCue('pop');
+    else this.dispatch({ type: 'pause' });
+    this.shopOpen = true;
+    const port: ShopPort = {
+      balance: () => this.run.state.balance,
+      inventory: () => ({ ...this.run.state.inventory }),
+      buy: (id) => {
+        const events = this.run.dispatch({ type: 'buy', id });
+        const s = this.run.state;
+        // Persist only: the shop plays its own sounds and feedback.
+        if (events.length > 0) void this.session.onEvents(s.difficulty, s, events);
+        this.refreshHud(s);
+        const ev = events.find((e) => e.type === 'Bought' || e.type === 'BuyDenied');
+        const price = ev && 'price' in ev ? ev.price : 0;
+        return ev?.type === 'Bought' ? { ok: true, price } : { ok: false, price };
+      },
+    };
+    const data: ShopSceneData = {
+      inRun: true,
+      port,
+      onClose: () => {
+        this.shopOpen = false;
+        this.scene.resume();
+        // The scene clock was frozen while the shop was open: lock on the game loop clock.
+        this.inputLockedUntil = this.loopNow() + SHOP_RETURN_LOCK_MS;
+        // The shop played the closing pop; the resume must not play a second one.
+        if (!wasPaused && this.run.state.paused) {
+          this.silentResume = true;
+          this.dispatch({ type: 'resume' });
+          this.silentResume = false;
+        } else this.refreshHud(this.run.state);
+      },
+    };
+    this.scene.launch('ShopScene', data);
+    this.scene.bringToTop('ShopScene');
+    this.scene.pause();
+  }
+
   /** System "Wstecz": pause / resume / summary OK (exit lives on the start screen). */
   private onBack(): void {
+    // The shop scene handles back while it is open.
+    if (this.shopOpen) return;
     const s = this.run.state;
     const screen = s.phase === 'SUMMARY' ? 'summary' : 'play';
     // Same gate as the HUD pause button: no pause during the level result / door opening.
@@ -325,6 +436,8 @@ export class GameScene extends Phaser.Scene {
   private afterEvents(s: Readonly<GameState>, events: GameEvent[]): void {
     if (events.length > 0) void this.session.onEvents(s.difficulty, s, events);
     this.handle(s, events);
+    // The core recomputes an active hint after plugs / mop / dynamic events: redraw when it changed.
+    if (hintKeyOf(s.hint) !== this.hintKey) this.syncHint(s);
     this.refreshHud(s);
   }
 
@@ -344,15 +457,19 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'PickedBest':
           this.clearMarkers();
-          this.showGoodBanner(ev.index);
+          this.hintBest = ev.best;
+          this.syncHint(s);
+          this.showGoodBanner(ev.index, s.plugs);
           this.reactFx(heroReaction('best', null), ev.index);
           this.showResult(ev.best, 'best');
           break;
         case 'PickedWorse':
           this.clearMarkers();
+          this.hintBest = ev.best;
+          this.syncHint(s);
           {
             const lost = actualLoss(this.balanceBefore, s.balance);
-            this.say(lost > 0 ? t('game.badLoss', { n: lost }) : t('game.bad'), PALETTE.textBad);
+            this.say(lost > 0 ? t('game.badLoss', { n: lost }) : t('game.bad'), PALETTE.textBad, s.plugs);
           }
           this.reactFx(heroReaction('worse', ev.reason), ev.index);
           this.showResult(ev.best, 'worse');
@@ -374,6 +491,7 @@ export class GameScene extends Phaser.Scene {
           audio.setHeart('none');
           this.message.setAlpha(0);
           this.clearMarkers();
+          this.hintArrows.clear();
           this.showOverlay(this.summary, s);
           break;
         case 'Telegraphed':
@@ -383,6 +501,8 @@ export class GameScene extends Phaser.Scene {
           this.removeMarker(ev.id);
           this.buildBoard(ev.board);
           this.flashApplied(ev.kind, ev.index);
+          // A late arrival may stand on a hinted urinal: no arrow over him.
+          this.syncHint(s);
           break;
         case 'Cancelled':
           this.removeMarker(ev.id);
@@ -395,7 +515,7 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'Resumed':
           audio.setPaused(false);
-          audio.playCue('pop');
+          if (!this.silentResume) audio.playCue('pop');
           this.pause.hide();
           this.setBoardVisible(s.phase !== 'DOOR_CLOSED');
           break;
@@ -405,16 +525,32 @@ export class GameScene extends Phaser.Scene {
           this.pause.hide();
           this.message.setAlpha(0);
           this.clearMarkers();
+          this.hintArrows.clear();
           this.showOverlay(this.summary, s);
           break;
-        case 'PerkBought':
+        case 'PowerUpUsed':
+          audio.playCue(cueForPowerUp(ev.id));
+          this.bar.pop(ev.id);
+          this.applyPowerUp(ev.id, s);
+          break;
+        case 'PowerUpUnavailable':
+          // 'phase' (e.g. pants while playing) shares the "none" sound.
+          audio.playCue(ev.reason === 'used' ? 'puUsed' : 'puNone');
+          break;
+        case 'FreezeEnded':
+          this.freezeFx.stop();
+          this.timerText.setColor(this.timerColor());
+          // Only a freeze running out is announced; a pick / skip / timeout has its own sound.
+          if (s.phase === 'PLAYING') audio.playCue('puFreezeEnd');
+          break;
+        case 'Bought':
           this.say(`−${ev.price}`, PALETTE.textDim);
           break;
         case 'NewRecord':
           // Shown in the summary ("Rekord: N"); a mid-run banner can come later.
           break;
         default:
-          // PerkRejected: buttons are greyed out when unaffordable.
+          // BuyDenied (summary pants button is greyed out when unaffordable), Continued (LevelStarted follows).
           break;
       }
     }
@@ -429,6 +565,9 @@ export class GameScene extends Phaser.Scene {
     this.resultTimer?.remove(false);
     this.resultTimer = null;
     this.inputLockedUntil = 0;
+    this.hintBest = null;
+    if (s.frozenMs > 0) this.freezeFx.start();
+    else this.freezeFx.reset();
     this.buildBoard(s.board);
     this.highlights.clear();
     // The board stays hidden behind the closed door: the clock is stopped
@@ -441,7 +580,8 @@ export class GameScene extends Phaser.Scene {
     else this.summary.hide();
     if (s.paused) this.showOverlay(this.pause, s);
     else this.pause.hide();
-    this.timerText.setColor(PALETTE.text).setScale(1);
+    this.syncHint(s);
+    this.timerText.setColor(this.timerColor()).setScale(1);
     this.refreshHud(s);
   }
 
@@ -460,7 +600,7 @@ export class GameScene extends Phaser.Scene {
     const tex = this.boardTex;
     if (!tex) return;
     this.rigLayer.sync(board, this.rects, (i) => textured.has(i));
-    this.boardFx.setBoard(board, this.rects);
+    this.boardFx.setBoard(board, this.rects, { plugs: this.run.state.plugs });
     this.board.setVisible(true);
     tex.clear();
     tex.draw(this.board);
@@ -521,24 +661,20 @@ export class GameScene extends Phaser.Scene {
     this.topBar.setCentre(hud.centre);
     this.topBar.setBalance(hud.balance);
     this.timerText.setText(formatTime(s.timeLeftMs));
-    const skip = skipInfo(s);
-    this.skipText.setText(skip.label);
-    if (skip.enabled !== this.lastSkipEnabled) {
-      this.lastSkipEnabled = skip.enabled;
-      this.skipText.setColor(skip.enabled ? PALETTE.text : PALETTE.textDim);
-      this.skipBg.clear();
-      outlinedRect(this.skipBg, SKIP_RECT, skip.enabled ? PALETTE.button : PALETTE.buttonDisabled);
-    }
+    // The bar is shown with the board: not behind the closed door, the pause screen or the summary.
+    this.bar.setVisible(!s.paused && (s.phase === 'PLAYING' || s.phase === 'LEVEL_RESULT'));
+    this.bar.refresh(s);
     const showPause = this.canPause(s);
     this.pauseBg.setVisible(showPause);
     this.pauseText.setVisible(showPause);
+    this.shopIcon.setVisible(this.canShop(s));
     if (this.summary.visible) this.summary.refresh(s);
   }
 
   // ---- animations ---------------------------------------------------------
 
   private openDoorAnim(): void {
-    this.inputLockedUntil = this.time.now + DOOR_OPEN_MS;
+    this.inputLockedUntil = this.loopNow() + DOOR_OPEN_MS;
     this.setBoardVisible(true);
     motionTween(this, {
       targets: this.door,
@@ -554,6 +690,96 @@ export class GameScene extends Phaser.Scene {
     this.rigLayer.container.setVisible(v);
     this.boardFx.setVisible(v);
     this.markerLayer.setVisible(v);
+    this.hintArrows.setVisible(v);
+    this.freezeFx.setVisible(v);
+  }
+
+  // ---- power-ups ------------------------------------------------------------
+
+  /** View side of a used power-up (its sound and the bar pop are already played). */
+  private applyPowerUp(id: PowerUpId, s: Readonly<GameState>): void {
+    switch (id) {
+      case 'hint':
+        this.syncHint(s);
+        break;
+      case 'freeze1':
+      case 'freeze2':
+      case 'freeze3':
+        this.freezeFx.start();
+        this.timerText.setColor(this.timerColor());
+        break;
+      case 'plugs':
+        // Rebuild for the smell FX (left out with plugs); the board itself is unchanged.
+        this.buildBoard(s.board);
+        this.flashPowerUp(id);
+        break;
+      case 'mop':
+      case 'cleaner':
+        // The core cleaned the wet floors (no Applied event for it): rebake, then wipe.
+        this.buildBoard(s.board);
+        this.syncHint(s);
+        this.wipeFloors();
+        this.flashPowerUp(id);
+        break;
+      default:
+        // skip / pants: LevelStarted follows and rebuilds everything.
+        break;
+    }
+  }
+
+  private syncHint(s: Readonly<GameState>): void {
+    this.hintKey = hintKeyOf(s.hint);
+    this.hintArrows.sync(s.hint, s.board, this.rects, this.hintBest, s.phase);
+  }
+
+  /**
+   * Game-loop time. Unlike `this.time.now` it keeps running while this scene is
+   * paused under the shop, so a lock set right after `scene.resume()` really lasts.
+   */
+  private loopNow(): number {
+    return this.game.loop.time;
+  }
+
+  /** Big icon of the power-up over the board, growing and fading out. */
+  private flashPowerUp(id: PowerUpId): void {
+    const g = this.puFlash;
+    this.tweens.killTweensOf(g);
+    g.clear();
+    drawItemIcon(g, id, 0, 0, 300);
+    const r = this.rects[0];
+    const y = r ? r.y + r.h / 2 : this.scale.height / 2;
+    g.setPosition(this.scale.width / 2, y).setScale(0.8).setAlpha(0.95).setVisible(true);
+    motionTween(this, {
+      targets: g,
+      scale: 1.3,
+      alpha: 0,
+      duration: PU_FLASH_MS,
+      ease: 'Quad.easeOut',
+      onComplete: () => g.setVisible(false),
+    });
+  }
+
+  /** A light band sweeping left to right along the floor strips (mop). */
+  private wipeFloors(): void {
+    const r = this.rects[0];
+    if (!r) return;
+    const w = this.mopWipe;
+    this.tweens.killTweensOf(w);
+    const h = floorStripH(r) * 2;
+    w.setSize(220, h).setDisplaySize(220, h);
+    w.setPosition(-110, r.y + r.h + floorStripH(r) / 2).setAlpha(0.7).setVisible(true);
+    motionTween(this, {
+      targets: w,
+      x: this.scale.width + 110,
+      duration: MOP_WIPE_MS,
+      ease: 'Sine.easeInOut',
+      onComplete: () => w.setVisible(false),
+    });
+  }
+
+  /** Timer colour at rest: blue while frozen. */
+  private timerColor(): string {
+    return this.freezeFx.active ? FREEZE_TIMER_COLOR : PALETTE.text;
   }
 
   /** Pulsing shadow + glyph over the slot the next change will touch. */
@@ -629,11 +855,11 @@ export class GameScene extends Phaser.Scene {
     if (r) this.reactionFx.playHero(reaction, r);
   }
 
-  private showGoodBanner(index: number): void {
+  private showGoodBanner(index: number, plugs: boolean): void {
     const r = this.rects[index];
     if (!r) return;
     const head = standRect(r);
-    this.goodBanner.show({ x: head.x + head.w / 2, y: head.y });
+    this.goodBanner.show({ x: head.x + head.w / 2, y: head.y }, plugs);
   }
 
   private advanceResult(): void {
@@ -653,10 +879,13 @@ export class GameScene extends Phaser.Scene {
     this.resultTimer = this.time.delayedCall(RESULT_SHOW_MS, () => this.advanceResult());
   }
 
-  private say(msg: string, color: string): void {
-    this.tweens.killTweensOf(this.message);
+  /** `plugs`: a small plugs icon left of the text (the pick was scored with nose plugs). */
+  private say(msg: string, color: string, plugs = false): void {
+    this.tweens.killTweensOf([this.message, this.msgPlugs]);
     this.message.setText(msg).setColor(color).setAlpha(1);
-    motionTween(this, { targets: this.message, alpha: 0, delay: 700, duration: 400, keepUntilEnd: true });
+    this.msgPlugs.setPosition(this.message.x - this.message.width / 2 - 56, this.message.y).setAlpha(plugs ? 1 : 0);
+    const targets = plugs ? [this.message, this.msgPlugs] : [this.message];
+    motionTween(this, { targets, alpha: 0, delay: 700, duration: 400, keepUntilEnd: true });
   }
 
   private floatText(r: Rect | undefined, msg: string): void {
@@ -676,7 +905,7 @@ export class GameScene extends Phaser.Scene {
   private flashTimer(): void {
     this.timerText.setColor(PALETTE.textBad);
     motionTween(this, { targets: this.timerText, scale: 1.25, duration: 120, yoyo: true });
-    this.time.delayedCall(400, () => this.timerText.setColor(PALETTE.text));
+    this.time.delayedCall(400, () => this.timerText.setColor(this.timerColor()));
   }
 
   // ---- misc -----------------------------------------------------------------

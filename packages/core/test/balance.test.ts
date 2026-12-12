@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PERK_BASE, SCORING, bestIndices, createRng, generateBoard, levelParams } from '../src';
+import { SCORING, shopPrice, bestIndices, createRng, generateBoard, levelParams } from '../src';
 import type { Difficulty, LevelParams } from '../src';
 import { generateBoardInfo } from '../src/generator';
 import { levelStats } from '../scripts/stats';
@@ -108,7 +108,7 @@ describe('mode openers', () => {
 });
 
 describe('economy', () => {
-  it('first skip costs about one well-played level', () => {
-    expect(PERK_BASE.skip).toBe(SCORING.rewardBest);
+  it('a skip costs many well-played levels', () => {
+    expect(shopPrice('skip', false) / SCORING.rewardBest).toBe(12.5);
   });
 });

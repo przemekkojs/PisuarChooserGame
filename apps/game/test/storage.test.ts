@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { emptyInventory } from '@pisuar/core';
 import { createStorage, STORAGE_KEY } from '../src/storage';
 
-const DEFAULT = { balance: 0, records: { easy: 0, medium: 0, hard: 0 } };
+const INV0 = emptyInventory();
+
+const DEFAULT = { balance: 0, records: { easy: 0, medium: 0, hard: 0 }, inventory: INV0 };
 
 function memBackend(initial?: string | null) {
   const m = new Map<string, string>();
@@ -15,7 +18,7 @@ function memBackend(initial?: string | null) {
 describe('storage', () => {
   it('round-trips', async () => {
     const s = createStorage(memBackend());
-    const data = { balance: 120, records: { easy: 3, medium: 2, hard: 1 } };
+    const data = { balance: 120, records: { easy: 3, medium: 2, hard: 1 }, inventory: { ...INV0, hint: 2, mop: 1 } };
     await s.save(data);
     expect(await s.load()).toEqual(data);
   });
@@ -35,6 +38,7 @@ describe('storage', () => {
     expect(await createStorage(memBackend(raw)).load()).toEqual({
       balance: 0,
       records: { easy: 1, medium: 0, hard: 0 },
+      inventory: INV0,
     });
   });
   it('coerces NaN/negative/float/non-number values', async () => {
@@ -45,6 +49,7 @@ describe('storage', () => {
     expect(await createStorage(memBackend(raw)).load()).toEqual({
       balance: 10,
       records: { easy: 0, medium: 0, hard: 4 },
+      inventory: INV0,
     });
     const nan = '{"balance": null, "records": null}';
     expect(await createStorage(memBackend(nan)).load()).toEqual(DEFAULT);
@@ -65,7 +70,7 @@ describe('storage', () => {
   });
 });
 
-describe('storage v2 migration', () => {
+describe('storage v1 migration', () => {
   const V1 = 'pisuar-chooser-save-v1';
   function mem(entries: Record<string, string>) {
     const m = new Map(Object.entries(entries));
@@ -73,24 +78,64 @@ describe('storage v2 migration', () => {
   }
   it('key constants', async () => {
     const mod = await import('../src/storage');
-    expect(mod.STORAGE_KEY).toBe('pisuar-chooser-save-v2');
-    expect(mod.LEGACY_KEYS).toEqual([V1]);
+    expect(mod.STORAGE_KEY).toBe('pisuar-chooser-save-v3');
+    expect(mod.LEGACY_KEYS).toEqual([V1, 'pisuar-chooser-save-v2']);
   });
   it('v1 -> keeps balance, zeroes records', async () => {
     const b = mem({ [V1]: JSON.stringify({ balance: 900, records: { easy: 40, medium: 20, hard: 7 } }) });
-    expect(await createStorage(b).load()).toEqual({ balance: 900, records: { easy: 0, medium: 0, hard: 0 } });
+    expect(await createStorage(b).load()).toEqual({ balance: 900, records: { easy: 0, medium: 0, hard: 0 }, inventory: INV0 });
   });
-  it('v2 present -> used as is (ignores v1)', async () => {
-    const v2 = { balance: 5, records: { easy: 1, medium: 2, hard: 3 } };
+  it('current save present -> used as is (ignores v1)', async () => {
+    const v2 = { balance: 5, records: { easy: 1, medium: 2, hard: 3 }, inventory: { ...INV0, skip: 4 } };
     const b = mem({ [STORAGE_KEY]: JSON.stringify(v2), [V1]: JSON.stringify({ balance: 900, records: {} }) });
     expect(await createStorage(b).load()).toEqual(v2);
   });
   it('garbage v1 -> defaults', async () => {
     expect(await createStorage(mem({ [V1]: '{nope' })).load()).toEqual(DEFAULT);
   });
-  it('save writes v2 only', async () => {
+  it('save writes the current key only', async () => {
     const b = mem({});
-    await createStorage(b).save({ balance: 1, records: { easy: 0, medium: 0, hard: 0 } });
+    await createStorage(b).save({ balance: 1, records: { easy: 0, medium: 0, hard: 0 }, inventory: INV0 });
     expect([...b.m.keys()]).toEqual([STORAGE_KEY]);
+  });
+});
+
+describe('storage v3 (inventory)', () => {
+  const V1 = 'pisuar-chooser-save-v1';
+  const V2 = 'pisuar-chooser-save-v2';
+  function mem(entries: Record<string, string>) {
+    const m = new Map(Object.entries(entries));
+    return { m, get: async (k: string) => m.get(k) ?? null, set: async (k: string, v: string) => void m.set(k, v) };
+  }
+  it('v2 -> v3 keeps balance and records, inventory all zeros', async () => {
+    const b = mem({ [V2]: JSON.stringify({ balance: 321, records: { easy: 4, medium: 5, hard: 6 } }) });
+    expect(await createStorage(b).load()).toEqual({
+      balance: 321,
+      records: { easy: 4, medium: 5, hard: 6 },
+      inventory: INV0,
+    });
+  });
+  it('prefers v2 over v1 when both exist', async () => {
+    const b = mem({
+      [V1]: JSON.stringify({ balance: 1, records: { easy: 9, medium: 9, hard: 9 } }),
+      [V2]: JSON.stringify({ balance: 2, records: { easy: 3, medium: 0, hard: 0 } }),
+    });
+    expect(await createStorage(b).load()).toEqual({ balance: 2, records: { easy: 3, medium: 0, hard: 0 }, inventory: INV0 });
+  });
+  it('sanitizes inventory: negative/garbage/float -> 0 or floored, unknown ids dropped', async () => {
+    const raw = JSON.stringify({
+      balance: 1,
+      records: {},
+      inventory: { hint: -3, skip: 'x', pants: 2.9, mop: null, cleaner: 5, bogus: 7 },
+    });
+    const got = await createStorage(memBackend(raw)).load();
+    expect(got.inventory).toEqual({ ...INV0, pants: 2, cleaner: 5 });
+    expect(Object.keys(got.inventory).sort()).toEqual(Object.keys(INV0).sort());
+  });
+  it('non-object inventory -> zeros', async () => {
+    for (const inv of [null, 5, 'x', [1, 2]]) {
+      const raw = JSON.stringify({ balance: 1, records: {}, inventory: inv });
+      expect((await createStorage(memBackend(raw)).load()).inventory).toEqual(INV0);
+    }
   });
 });

@@ -1,26 +1,24 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLanguage } from '../src/i18n';
-import { createGame, type Difficulty } from '@pisuar/core';
+import { createGame, emptyInventory, type Difficulty } from '@pisuar/core';
 import { pauseLines } from '../src/scene/pauseInfo';
 
 function state(d: Difficulty) {
-  const g = createGame({ seed: 5, balance: 0, records: { easy: 7, medium: 8, hard: 9 } });
+  const g = createGame({ seed: 5, balance: 0, records: { easy: 7, medium: 8, hard: 9 }, inventory: emptyInventory() });
   g.dispatch({ type: 'startGame', difficulty: d });
   g.dispatch({ type: 'openDoor' });
   g.dispatch({ type: 'tick', dtMs: 2340 });
-  return { ...g.state, balance: 42, playerLevel: 3, perkUses: { skip: 2, continue: 1 } };
+  return { ...g.state, balance: 42, playerLevel: 3 };
 }
 
 describe('pauseLines', () => {
-  it('lists difficulty (Polish), time left and perk uses only', () => {
+  it('lists difficulty (Polish) and time left only', () => {
     const s = state('medium');
     const lines = pauseLines(s);
     expect(lines).toContain('Trudność: Średni');
-    expect(lines).toHaveLength(4);
+    expect(lines).toHaveLength(2);
     expect(lines.some((l) => /Poziom|Punkty|Rekord/.test(l))).toBe(false);
     expect(lines.some((l) => l.startsWith('Pozostały czas: ') && l.endsWith(' s'))).toBe(true);
-    expect(lines).toContain('Pominięcia: 2');
-    expect(lines).toContain('Kontynuacje: 1');
   });
   it('maps all difficulties', () => {
     expect(pauseLines(state('easy'))[0]).toBe('Trudność: Łatwy');
@@ -39,9 +37,7 @@ describe('pauseLines in English', () => {
     const s = state('hard');
     const lines = pauseLines(s);
     expect(lines).toContain('Difficulty: Hard');
-    expect(lines).toHaveLength(4);
+    expect(lines).toHaveLength(2);
     expect(lines.some((l) => l.startsWith('Time left: ') && l.endsWith(' s'))).toBe(true);
-    expect(lines).toContain('Skips: 2');
-    expect(lines).toContain('Continues: 1');
   });
 });

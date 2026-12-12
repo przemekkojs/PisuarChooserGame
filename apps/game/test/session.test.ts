@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createGame, type Difficulty, type GameEvent, type GameState } from '@pisuar/core';
+import { buyItem, createGame, emptyInventory, type Difficulty, type PowerUpId, type GameEvent, type GameState } from '@pisuar/core';
 import { createSession } from '../src/session';
 import type { Saved, Storage } from '../src/storage';
 import type { PlatformServices } from '../src/ports';
 
-const ZERO: Saved = { balance: 0, records: { easy: 0, medium: 0, hard: 0 } };
+const ZERO: Saved = { balance: 0, records: { easy: 0, medium: 0, hard: 0 }, inventory: emptyInventory() };
 
 function fakeStorage(initial: Saved = ZERO, delays: number[] = []) {
   let stored: Saved = structuredClone(initial);
@@ -46,14 +46,14 @@ function fakePlatform(reject = false) {
 
 /** A real state snapshot with the given balance (other fields do not matter here). */
 function stateWith(balance: number, difficulty: Difficulty = 'easy'): GameState {
-  const g = createGame({ seed: 1, balance, records: ZERO.records });
+  const g = createGame({ seed: 1, balance, records: ZERO.records, inventory: emptyInventory() });
   g.dispatch({ type: 'startGame', difficulty });
   return { ...g.state };
 }
 
 const ev = {
   best: { type: 'PickedBest', best: [0] } as GameEvent,
-  perk: { type: 'PerkBought', perk: 'continue', price: 10 } as GameEvent,
+  perk: { type: 'Bought', id: 'pants', price: 10 } as GameEvent,
   record: (difficulty: Difficulty, level: number): GameEvent => ({
     type: 'NewRecord',
     difficulty,
@@ -63,7 +63,7 @@ const ev = {
 
 describe('session', () => {
   it('init loads the saved balance and records into newGame', async () => {
-    const st = fakeStorage({ balance: 50, records: { easy: 3, medium: 7, hard: 1 } });
+    const st = fakeStorage({ ...ZERO, balance: 50, records: { easy: 3, medium: 7, hard: 1 } });
     const s = createSession({ storage: st.storage, platform: fakePlatform().platform, seed: () => 42 });
     await s.init();
     const game = s.newGame('medium');
@@ -76,7 +76,7 @@ describe('session', () => {
   });
 
   it('persists and submits a NewRecord once', async () => {
-    const st = fakeStorage({ balance: 5, records: { easy: 0, medium: 7, hard: 0 } });
+    const st = fakeStorage({ ...ZERO, balance: 5, records: { easy: 0, medium: 7, hard: 0 } });
     const p = fakePlatform();
     const s = createSession({ storage: st.storage, platform: p.platform, seed: () => 1 });
     await s.init();
@@ -89,7 +89,7 @@ describe('session', () => {
   });
 
   it('does not persist or submit an equal or lower record', async () => {
-    const st = fakeStorage({ balance: 5, records: { easy: 0, medium: 7, hard: 0 } });
+    const st = fakeStorage({ ...ZERO, balance: 5, records: { easy: 0, medium: 7, hard: 0 } });
     const p = fakePlatform();
     const s = createSession({ storage: st.storage, platform: p.platform, seed: () => 1 });
     await s.init();
@@ -100,7 +100,7 @@ describe('session', () => {
     expect(s.getRecords().medium).toBe(7);
   });
 
-  it('saves the balance after PickedBest and PerkBought', async () => {
+  it('saves the balance after PickedBest and Bought', async () => {
     const st = fakeStorage();
     const s = createSession({ storage: st.storage, platform: fakePlatform().platform, seed: () => 1 });
     await s.init();
@@ -140,7 +140,7 @@ describe('session', () => {
       s.onEvents('hard', stateWith(15, 'hard'), [ev.best, ev.record('hard', 1)]),
     ).resolves.toBeUndefined();
     expect(p.submitHighestLevel).toHaveBeenCalledWith('hard', 1);
-    expect(st.stored).toEqual({ balance: 15, records: { easy: 0, medium: 0, hard: 1 } });
+    expect(st.stored).toEqual({ ...ZERO, balance: 15, records: { easy: 0, medium: 0, hard: 1 } });
     expect(s.newGame('hard').state.record).toBe(1);
   });
 
@@ -169,6 +169,74 @@ describe('session', () => {
     ]);
     expect(st.maxInFlight).toBe(1);
     expect(st.saves.map((x) => x.balance)).toEqual([10, 20, 30]);
-    expect(st.stored).toEqual({ balance: 30, records: { easy: 2, medium: 0, hard: 0 } });
+    expect(st.stored).toEqual({ ...ZERO, balance: 30, records: { easy: 2, medium: 0, hard: 0 } });
+  });
+});
+
+describe('session inventory', () => {
+  const withInv = (inv: Partial<Record<PowerUpId, number>>, balance = 0): Saved => ({
+    ...ZERO,
+    balance,
+    inventory: { ...emptyInventory(), ...inv },
+  });
+  function stateInv(balance: number, inv: Partial<Record<PowerUpId, number>>): GameState {
+    return { ...stateWith(balance), inventory: { ...emptyInventory(), ...inv } };
+  }
+
+  it('newGame receives the saved inventory', async () => {
+    const st = fakeStorage(withInv({ hint: 2, mop: 1 }));
+    const s = createSession({ storage: st.storage, platform: fakePlatform().platform, seed: () => 1 });
+    await s.init();
+    expect(s.newGame('easy').state.inventory).toEqual({ ...emptyInventory(), hint: 2, mop: 1 });
+    expect(s.getInventory()).toEqual({ ...emptyInventory(), hint: 2, mop: 1 });
+  });
+
+  it('saves balance and inventory right after Bought, PowerUpUsed and Continued', async () => {
+    const st = fakeStorage(withInv({ hint: 1 }, 100));
+    const s = createSession({ storage: st.storage, platform: fakePlatform().platform, seed: () => 1 });
+    await s.init();
+    await s.onEvents('easy', stateInv(90, { hint: 2 }), [{ type: 'Bought', id: 'hint', price: 10 } as GameEvent]);
+    expect(st.stored).toEqual(withInv({ hint: 2 }, 90));
+    await s.onEvents('easy', stateInv(90, { hint: 1 }), [{ type: 'PowerUpUsed', id: 'hint' } as GameEvent]);
+    expect(st.stored.inventory.hint).toBe(1);
+    await s.onEvents('easy', stateInv(40, { hint: 1 }), [{ type: 'Continued' } as GameEvent]);
+    expect(st.stored.balance).toBe(40);
+    expect(st.saves).toHaveLength(3);
+    expect(s.getInventory().hint).toBe(1);
+    expect(s.newGame('easy').state.inventory.hint).toBe(1);
+  });
+
+  it('getInventory returns a copy', async () => {
+    const st = fakeStorage(withInv({ skip: 3 }));
+    const s = createSession({ storage: st.storage, platform: fakePlatform().platform, seed: () => 1 });
+    await s.init();
+    s.getInventory().skip = 99;
+    expect(s.getInventory().skip).toBe(3);
+  });
+
+  it('buy from the menu uses the menu price and saves', async () => {
+    const st = fakeStorage(withInv({}, 1000));
+    const s = createSession({ storage: st.storage, platform: fakePlatform().platform, seed: () => 1 });
+    await s.init();
+    const expected = buyItem(emptyInventory(), 1000, 'hint', false);
+    const r = await s.buy('hint');
+    expect(r).toEqual(expected);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(s.getBalance()).toBe(r.balance);
+    expect(s.getInventory()).toEqual(r.inventory);
+    expect(st.stored).toEqual({ ...ZERO, balance: r.balance, inventory: r.inventory });
+  });
+
+  it('buy denial changes nothing and does not save', async () => {
+    const st = fakeStorage(withInv({ mop: 1 }, 0));
+    const s = createSession({ storage: st.storage, platform: fakePlatform().platform, seed: () => 1 });
+    await s.init();
+    const r = await s.buy('hint');
+    expect(r.ok).toBe(false);
+    expect(r.price).toBeGreaterThan(0);
+    expect(st.saves).toHaveLength(0);
+    expect(s.getInventory().mop).toBe(1);
+    expect(s.getBalance()).toBe(0);
   });
 });

@@ -1,13 +1,14 @@
-import type { Difficulty } from '@pisuar/core';
+import { emptyInventory, POWER_UP_IDS, type Difficulty, type Inventory } from '@pisuar/core';
 
-export const STORAGE_KEY = 'pisuar-chooser-save-v2';
+export const STORAGE_KEY = 'pisuar-chooser-save-v3';
 /** Older save keys, oldest first. On bump, append the previous STORAGE_KEY here. */
 const RECORDS_RESET_KEY = 'pisuar-chooser-save-v1';
-export const LEGACY_KEYS: readonly string[] = ['pisuar-chooser-save-v1'];
+export const LEGACY_KEYS: readonly string[] = ['pisuar-chooser-save-v1', 'pisuar-chooser-save-v2'];
 
 export interface Saved {
   balance: number;
   records: Record<Difficulty, number>;
+  inventory: Inventory;
 }
 
 export interface Storage {
@@ -24,7 +25,16 @@ const nonNegInt = (v: unknown): number =>
   typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
 
 function defaults(): Saved {
-  return { balance: 0, records: { easy: 0, medium: 0, hard: 0 } };
+  return { balance: 0, records: { easy: 0, medium: 0, hard: 0 }, inventory: emptyInventory() };
+}
+
+/** Known ids only, each a non-negative integer; v1/v2 saves (no inventory) yield zeros. */
+function coerceInventory(raw: unknown): Inventory {
+  const inv = emptyInventory();
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return inv;
+  const o = raw as Record<string, unknown>;
+  for (const id of POWER_UP_IDS) inv[id] = nonNegInt(o[id]);
+  return inv;
 }
 
 function coerce(raw: unknown): Saved {
@@ -37,6 +47,7 @@ function coerce(raw: unknown): Saved {
   return {
     balance: nonNegInt(o.balance),
     records: { easy: nonNegInt(r.easy), medium: nonNegInt(r.medium), hard: nonNegInt(r.hard) },
+    inventory: coerceInventory(o.inventory),
   };
 }
 

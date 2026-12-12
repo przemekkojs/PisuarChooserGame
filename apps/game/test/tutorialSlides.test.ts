@@ -8,9 +8,9 @@ const puzzles = SLIDES.filter((s) => s.kind === 'puzzle');
 const kinds = (id: string) => SLIDES.find((s) => s.id === id)!.board.flatMap((s) => (s.occupant ? [s.occupant.kind] : []));
 
 describe('SLIDES', () => {
-  it('has 14 unique slides, rule first, four puzzles last', () => {
-    expect(SLIDES).toHaveLength(14);
-    expect(new Set(SLIDES.map((s) => s.id)).size).toBe(14);
+  it('has 15 unique slides, rule first, four puzzles last', () => {
+    expect(SLIDES).toHaveLength(15);
+    expect(new Set(SLIDES.map((s) => s.id)).size).toBe(15);
     expect(SLIDES[0]!.id).toBe('rule');
     expect(SLIDES.slice(-4).every((s) => s.kind === 'puzzle')).toBe(true);
     expect(puzzles).toHaveLength(4);

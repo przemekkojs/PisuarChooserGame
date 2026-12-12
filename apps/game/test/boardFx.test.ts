@@ -64,6 +64,13 @@ describe('BoardFx', () => {
     expect(events).toHaveLength(planned);
   });
 
+  it('with nose plugs only the drips run (no stink, no flies)', () => {
+    const { scene, events, tweens } = setup();
+    new BoardFx(scene).setBoard(b, rects, { plugs: true });
+    expect(events).toHaveLength(1);
+    expect(tweens).toHaveLength(0);
+  });
+
   it('clear removes events and returns every particle to the pool', () => {
     const { scene, events } = setup();
     const fx = new BoardFx(scene);

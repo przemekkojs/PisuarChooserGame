@@ -86,6 +86,18 @@ describe('GoodBanner', () => {
     expect(texts[0]!.text).toBe('Nice!');
   });
 
+  it('shows the small nose-plugs icon only when the pick was scored with plugs', () => {
+    const { scene, objects } = fakeScene();
+    const g = new GoodBanner(scene);
+    // Created right before the root container.
+    const plugs = objects[objects.length - 2]!;
+    expect(plugs.visible).toBe(false);
+    g.show({ x: 900, y: 600 }, true);
+    expect(plugs.visible).toBe(true);
+    g.show({ x: 900, y: 600 });
+    expect(plugs.visible).toBe(false);
+  });
+
   it('places the banner above the anchor and keeps it on screen near the top and the edges', () => {
     const { scene, containers } = fakeScene();
     const g = new GoodBanner(scene);

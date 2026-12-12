@@ -1,3 +1,5 @@
+import type { PowerUpId } from '@pisuar/core';
+
 /** Every sound of the game in one table: the manifest, the placeholder files and the docs follow it. */
 export type Channel = 'music' | 'game' | 'ui';
 export interface SoundDef {
@@ -25,7 +27,18 @@ export const SOUNDS: readonly SoundDef[] = [
   { key: 'btn_yellow', channel: 'ui', seconds: 0.3, event: 'Żółty przycisk' },
   { key: 'btn_red', channel: 'ui', seconds: 0.3, event: 'Czerwony przycisk' },
   { key: 'pick_occupied', channel: 'game', seconds: 0.3, event: 'Tap w zajęty pisuar' },
-  { key: 'perk', channel: 'game', seconds: 0.3, event: 'Zakup perka' },
+  { key: 'shop_denied', channel: 'ui', seconds: 0.5, event: 'Sklep: za mało monet' },
+  { key: 'shop_bought', channel: 'ui', seconds: 0.5, event: 'Sklep: zakup' },
+  { key: 'pu_none', channel: 'ui', seconds: 0.5, event: 'Brak power-upa w ekwipunku' },
+  { key: 'pu_used', channel: 'ui', seconds: 0.5, event: 'Power-up już użyty na tej planszy' },
+  { key: 'pu_hint', channel: 'game', seconds: 0.5, event: 'Użycie podpowiedzi' },
+  { key: 'pu_skip', channel: 'game', seconds: 0.5, event: 'Użycie pominięcia' },
+  { key: 'pu_pants', channel: 'game', seconds: 0.5, event: 'Użycie nowych spodni' },
+  { key: 'pu_freeze', channel: 'game', seconds: 0.5, event: 'Użycie zamrożenia (I/II/III)' },
+  { key: 'pu_freeze_end', channel: 'game', seconds: 0.5, event: 'Koniec zamrożenia' },
+  { key: 'pu_plugs', channel: 'game', seconds: 0.5, event: 'Użycie zatyczek' },
+  { key: 'pu_mop', channel: 'game', seconds: 0.5, event: 'Użycie mopa' },
+  { key: 'pu_cleaner', channel: 'game', seconds: 0.5, event: 'Użycie sprzątacza' },
   { key: 'tick', channel: 'game', seconds: 0.1, event: 'Tykanie (nieużywane)' },
 ];
 
@@ -34,7 +47,9 @@ export const THEME_KEY: Record<Theme, string> = { menu: 'music_menu', game: 'mus
 
 export type Cue =
   | 'relief' | 'displeasure' | 'creak' | 'peedSting' | 'pop'
-  | 'btnGreen' | 'btnYellow' | 'btnRed' | 'pickOccupied' | 'perk';
+  | 'btnGreen' | 'btnYellow' | 'btnRed' | 'pickOccupied'
+  | 'shopDenied' | 'shopBought' | 'puNone' | 'puUsed' | 'puHint' | 'puSkip' | 'puPants'
+  | 'puFreeze' | 'puFreezeEnd' | 'puPlugs' | 'puMop' | 'puCleaner';
 export const CUE_KEYS: Record<Cue, readonly string[]> = {
   relief: ['relief_1', 'relief_2', 'relief_3'],
   displeasure: ['displeasure_1', 'displeasure_2', 'displeasure_3'],
@@ -45,7 +60,18 @@ export const CUE_KEYS: Record<Cue, readonly string[]> = {
   btnYellow: ['btn_yellow'],
   btnRed: ['btn_red'],
   pickOccupied: ['pick_occupied'],
-  perk: ['perk'],
+  shopDenied: ['shop_denied'],
+  shopBought: ['shop_bought'],
+  puNone: ['pu_none'],
+  puUsed: ['pu_used'],
+  puHint: ['pu_hint'],
+  puSkip: ['pu_skip'],
+  puPants: ['pu_pants'],
+  puFreeze: ['pu_freeze'],
+  puFreezeEnd: ['pu_freeze_end'],
+  puPlugs: ['pu_plugs'],
+  puMop: ['pu_mop'],
+  puCleaner: ['pu_cleaner'],
 };
 
 export type LoopCue = 'heartSlow' | 'heartFast';
@@ -59,7 +85,21 @@ export function cueForEvent(type: string): Cue | null {
     case 'PickedWorse': return 'displeasure';
     case 'PickedOccupied': return 'pickOccupied';
     case 'TimedOut': return 'peedSting';
-    case 'PerkBought': return 'perk';
+    case 'Bought': return 'shopBought';
+    case 'BuyDenied': return 'shopDenied';
     default: return null;
+  }
+}
+
+/** One-shot sound of using a power-up (played by the UI; all three freezes share one cue). */
+export function cueForPowerUp(id: PowerUpId): Cue {
+  switch (id) {
+    case 'hint': return 'puHint';
+    case 'skip': return 'puSkip';
+    case 'pants': return 'puPants';
+    case 'freeze1': case 'freeze2': case 'freeze3': return 'puFreeze';
+    case 'plugs': return 'puPlugs';
+    case 'mop': return 'puMop';
+    case 'cleaner': return 'puCleaner';
   }
 }

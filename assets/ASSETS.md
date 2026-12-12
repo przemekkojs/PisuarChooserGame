@@ -113,7 +113,18 @@ Kanały: `music` (suwak „Muzyka”), `game` i `ui` (suwak „Efekty”).
 | `btn_yellow` | `audio/btn_yellow.wav` | ui | Żółty przycisk | krótki |
 | `btn_red` | `audio/btn_red.wav` | ui | Czerwony przycisk | krótki |
 | `pick_occupied` | `audio/pick_occupied.wav` | game | Tap w zajęty pisuar | ≈ 0,3 s |
-| `perk` | `audio/perk.wav` | game | Zakup perka | ≈ 0,3 s |
+| `shop_denied` | `audio/shop_denied.wav` | ui | Sklep: za mało monet | ≈ 0,5 s |
+| `shop_bought` | `audio/shop_bought.wav` | ui | Sklep: zakup | ≈ 0,5 s |
+| `pu_none` | `audio/pu_none.wav` | ui | Brak power-upa w ekwipunku | ≈ 0,5 s |
+| `pu_used` | `audio/pu_used.wav` | ui | Power-up już użyty na tej planszy | ≈ 0,5 s |
+| `pu_hint` | `audio/pu_hint.wav` | game | Użycie podpowiedzi | ≈ 0,5 s |
+| `pu_skip` | `audio/pu_skip.wav` | game | Użycie pominięcia | ≈ 0,5 s |
+| `pu_pants` | `audio/pu_pants.wav` | game | Użycie nowych spodni | ≈ 0,5 s |
+| `pu_freeze` | `audio/pu_freeze.wav` | game | Użycie zamrożenia (I/II/III) | ≈ 0,5 s |
+| `pu_freeze_end` | `audio/pu_freeze_end.wav` | game | Koniec zamrożenia | ≈ 0,5 s |
+| `pu_plugs` | `audio/pu_plugs.wav` | game | Użycie zatyczek | ≈ 0,5 s |
+| `pu_mop` | `audio/pu_mop.wav` | game | Użycie mopa | ≈ 0,5 s |
+| `pu_cleaner` | `audio/pu_cleaner.wav` | game | Użycie sprzątacza | ≈ 0,5 s |
 | `tick` | `audio/tick.wav` | game | Tykanie (nieużywane) | ≈ 0,1 s |
 
 Silnik: `apps/game/src/audioEngine.ts` (crossfade pętli i motywów, wygaszanie, pauza).

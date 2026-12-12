@@ -1,15 +1,19 @@
-import type { Board, OccupantKind } from './types';
+import type { Board, CostWeights, OccupantKind } from './types';
+import { DEFAULT_WEIGHTS } from './config';
 import { pickReason } from './reason';
 import type { PickReason } from './reason';
 import type { Difficulty, DynamicKind } from './difficulty';
-import type { PerkType } from './perks';
 import { MODES, levelParams, startDifficultyLevel } from './difficulty';
 import { generateBoard } from './generator';
 import { createRng } from './rng';
 import { evaluatePick, occupiedPenaltyMs } from './scoring';
-import { perkPrice } from './perks';
 import { applyEvent, copyBoard, planEvents, TELEGRAPH_MS } from './events';
 import type { ScheduledEvent } from './events';
+import { FREEZE_MS, SHOP } from './economy';
+import type { PowerUpId, ShopItemId } from './economy';
+import { buyItem } from './inventory';
+import type { Inventory } from './inventory';
+import { hintIndices, mopBoard, plugsWeights } from './powerUps';
 
 export type Phase = 'START' | 'DOOR_CLOSED' | 'PLAYING' | 'LEVEL_RESULT' | 'SUMMARY';
 
@@ -18,9 +22,12 @@ export type Command =
   | { type: 'openDoor' }
   | { type: 'pickUrinal'; index: number }
   | { type: 'tick'; dtMs: number }
+  /** Alias of `usePowerUp skip`. */
   | { type: 'skipLevel' }
   | { type: 'nextLevel' }
-  | { type: 'buyPerk'; perk: PerkType }
+  | { type: 'usePowerUp'; id: PowerUpId }
+  /** Valid in any phase (also paused); in-run price when phase !== 'START'. */
+  | { type: 'buy'; id: ShopItemId }
   | { type: 'acknowledgeSummary' }
   | { type: 'pause' }
   | { type: 'resume' }
@@ -33,8 +40,13 @@ export type GameEvent =
   | { type: 'PickedWorse'; index: number; best: number[]; lost: number; reason: PickReason | null }
   | { type: 'PickedOccupied'; index: number; penaltyMs: number; occupant: OccupantKind }
   | { type: 'TimedOut' }
-  | { type: 'PerkBought'; perk: PerkType; price: number }
-  | { type: 'PerkRejected'; perk: PerkType }
+  | { type: 'PowerUpUsed'; id: PowerUpId }
+  | { type: 'PowerUpUnavailable'; id: PowerUpId; reason: 'none' | 'used' | 'phase' }
+  | { type: 'Bought'; id: ShopItemId; price: number }
+  | { type: 'BuyDenied'; id: ShopItemId; price: number }
+  | { type: 'FreezeEnded' }
+  /** Pants used on the summary: the run goes on with the next board. */
+  | { type: 'Continued' }
   | { type: 'NewRecord'; difficulty: Difficulty; level: number }
   | { type: 'Paused' }
   | { type: 'Resumed' }
@@ -55,7 +67,16 @@ export interface GameState {
   /** Always a multiple of 100 ms. */
   timeLeftMs: number;
   levelTimeMs: number;
-  perkUses: Record<PerkType, number>;
+  /** Power-ups owned. */
+  inventory: Inventory;
+  /** Power-ups used on the current board (each at most once per board). */
+  usedThisBoard: PowerUpId[];
+  /** Remaining freeze time; the clock and dynamic events stop while > 0. */
+  frozenMs: number;
+  /** Hinted urinals of the current board, or null. */
+  hint: number[] | null;
+  /** Nose plugs active on the current board: scoring and reasons use plugsWeights(). */
+  plugs: boolean;
   /** Stored record for the current difficulty. */
   record: number;
   /** True while the run is paused; all gameplay commands are ignored. */
@@ -76,6 +97,7 @@ export interface GameOptions {
   seed: number;
   balance: number;
   records: Record<Difficulty, number>;
+  inventory: Inventory;
 }
 
 const TIMER_STEP_MS = 100;
@@ -92,7 +114,11 @@ export function createGame(opts: GameOptions): Game {
     board: [],
     timeLeftMs: 0,
     levelTimeMs: 0,
-    perkUses: { skip: 0, continue: 0 },
+    inventory: { ...opts.inventory },
+    usedThisBoard: [],
+    frozenMs: 0,
+    hint: null,
+    plugs: false,
     record: records.easy,
     paused: false,
     endedByPlayer: false,
@@ -111,29 +137,104 @@ export function createGame(opts: GameOptions): Game {
     s.timeLeftMs = params.timeMs;
     tickRemainder = 0;
     s.pending = [];
+    s.usedThisBoard = [];
+    s.frozenMs = 0;
+    s.hint = null;
+    s.plugs = false;
     s.phase = 'DOOR_CLOSED';
     return { type: 'LevelStarted', board: copyBoard(s.board), timeMs: params.timeMs };
   }
 
-  function timeOut(): GameEvent {
+  function timeOut(): GameEvent[] {
     s.timeLeftMs = 0;
     tickRemainder = 0;
     s.pending = [];
     s.phase = 'SUMMARY';
-    return { type: 'TimedOut' };
+    return [{ type: 'TimedOut' }, ...endFreeze()];
   }
 
-  function buy(perk: PerkType): GameEvent[] {
-    const price = perkPrice(perk, s.perkUses[perk]);
-    if (s.balance < price) return [{ type: 'PerkRejected', perk }];
-    s.balance -= price;
-    s.perkUses[perk] += 1;
-    return [{ type: 'PerkBought', perk, price }, newBoard(s.difficultyLevel + 1)];
+  /** Stops a running freeze when the board stops being played. */
+  function endFreeze(): GameEvent[] {
+    if (s.frozenMs <= 0) return [];
+    s.frozenMs = 0;
+    return [{ type: 'FreezeEnded' }];
   }
 
-  function skip(): GameEvent[] {
-    if (s.phase !== 'DOOR_CLOSED' && s.phase !== 'PLAYING') return [];
-    return buy('skip');
+  const weights = (): CostWeights => (s.plugs ? plugsWeights() : DEFAULT_WEIGHTS);
+
+  /**
+   * Valid phases: pants only on a peed summary (SUMMARY && !endedByPlayer);
+   * every other power-up only while the board is played (PLAYING). Never while paused.
+   */
+  function canUseNow(id: PowerUpId): boolean {
+    if (s.paused) return false;
+    if (id === 'pants') return s.phase === 'SUMMARY' && !s.endedByPlayer;
+    return s.phase === 'PLAYING';
+  }
+
+  function usePowerUp(id: PowerUpId): GameEvent[] {
+    if (!(id in s.inventory)) return [];
+    if (!canUseNow(id)) return [{ type: 'PowerUpUnavailable', id, reason: 'phase' }];
+    if (s.usedThisBoard.includes(id)) return [{ type: 'PowerUpUnavailable', id, reason: 'used' }];
+    if (s.inventory[id] <= 0) return [{ type: 'PowerUpUnavailable', id, reason: 'none' }];
+    s.inventory[id] -= 1;
+    s.usedThisBoard.push(id);
+    const ev: GameEvent[] = [{ type: 'PowerUpUsed', id }];
+    switch (id) {
+      case 'hint':
+        s.hint = hintIndices(s.board, s.difficulty, weights());
+        break;
+      case 'skip':
+        ev.push(...endFreeze(), newBoard(s.difficultyLevel + 1));
+        break;
+      case 'pants':
+        ev.push({ type: 'Continued' }, newBoard(s.difficultyLevel + 1));
+        break;
+      case 'freeze1':
+      case 'freeze2':
+      case 'freeze3':
+        s.frozenMs += FREEZE_MS[id];
+        break;
+      case 'plugs':
+        s.plugs = true;
+        refreshHint();
+        break;
+      case 'mop':
+        ev.push(...mop());
+        refreshHint();
+        break;
+      case 'cleaner':
+        s.plugs = true;
+        ev.push(...mop());
+        refreshHint();
+        break;
+    }
+    return ev;
+  }
+
+  /**
+   * An active hint follows the board and the weights (plugs, mop, dynamic events),
+   * so at least one hinted urinal is always a best one.
+   */
+  function refreshHint(): void {
+    if (s.hint) s.hint = hintIndices(s.board, s.difficulty, weights());
+  }
+
+  /** Cleans wet floors and cancels planned mop events. */
+  function mop(): GameEvent[] {
+    s.board = mopBoard(s.board);
+    const cancelled = s.pending.filter((e) => e.kind === 'mop');
+    s.pending = s.pending.filter((e) => e.kind !== 'mop');
+    return cancelled.map((e): GameEvent => ({ type: 'Cancelled', id: e.id }));
+  }
+
+  function buy(id: ShopItemId): GameEvent[] {
+    if (!SHOP.some((i) => i.id === id)) return [];
+    const r = buyItem(s.inventory, s.balance, id, s.phase !== 'START');
+    if (!r.ok) return [{ type: 'BuyDenied', id, price: r.price }];
+    s.inventory = r.inventory;
+    s.balance = r.balance;
+    return [{ type: 'Bought', id, price: r.price }];
   }
 
   function pick(index: number): GameEvent[] {
@@ -144,15 +245,17 @@ export function createGame(opts: GameOptions): Game {
       const penaltyMs = occupiedPenaltyMs(s.board, index, s.levelTimeMs);
       const ev: GameEvent[] = [{ type: 'PickedOccupied', index, penaltyMs, occupant: slot.occupant.kind }];
       s.timeLeftMs -= penaltyMs;
-      ev.push(...(s.timeLeftMs <= 0 ? [timeOut()] : advanceEvents()));
+      // While frozen no dynamic event moves; the next unfrozen tick catches up.
+      ev.push(...(s.timeLeftMs <= 0 ? timeOut() : s.frozenMs > 0 ? [] : advanceEvents()));
       return ev;
     }
-    const { kind, delta, best } = evaluatePick(s.board, index);
+    const w = weights();
+    const { kind, delta, best } = evaluatePick(s.board, index, w);
     s.balance = Math.max(0, s.balance + delta);
     const ev: GameEvent[] =
       kind === 'best'
         ? [{ type: 'PickedBest', index, best }]
-        : [{ type: 'PickedWorse', index, best, lost: -delta, reason: pickReason(s.board, index) }];
+        : [{ type: 'PickedWorse', index, best, lost: -delta, reason: pickReason(s.board, index, w) }];
     s.playerLevel += 1;
     s.pending = [];
     s.phase = 'LEVEL_RESULT';
@@ -161,18 +264,31 @@ export function createGame(opts: GameOptions): Game {
       records[s.difficulty] = s.playerLevel;
       ev.push({ type: 'NewRecord', difficulty: s.difficulty, level: s.playerLevel });
     }
+    ev.push(...endFreeze());
     return ev;
   }
 
   function tick(dtMs: number): GameEvent[] {
     if (s.phase !== 'PLAYING') return [];
     if (!Number.isFinite(dtMs) || dtMs < 0) return [];
+    const out: GameEvent[] = [];
+    let thawed = false;
+    if (s.frozenMs > 0) {
+      // The game clock accumulates only unfrozen time.
+      const frozen = Math.min(s.frozenMs, dtMs);
+      s.frozenMs -= frozen;
+      dtMs -= frozen;
+      if (s.frozenMs > 0) return [];
+      out.push({ type: 'FreezeEnded' });
+      thawed = true;
+    }
     tickRemainder += dtMs;
     const steps = Math.floor(tickRemainder / TIMER_STEP_MS);
-    if (steps === 0) return [];
+    if (steps === 0) return thawed ? [...out, ...advanceEvents()] : out;
     tickRemainder -= steps * TIMER_STEP_MS;
     s.timeLeftMs -= steps * TIMER_STEP_MS;
-    return s.timeLeftMs <= 0 ? [timeOut()] : advanceEvents();
+    out.push(...(s.timeLeftMs <= 0 ? timeOut() : advanceEvents()));
+    return out;
   }
 
   /**
@@ -199,6 +315,7 @@ export function createGame(opts: GameOptions): Game {
       const next = applyEvent(s.board, ev, rng, s.difficultyLevel + MODES[s.difficulty].levelOffset);
       if (next) {
         s.board = next;
+        refreshHint();
         out.push({ type: 'Applied', id: ev.id, kind: ev.kind, index: ev.index, board: copyBoard(next) });
       } else {
         out.push({ type: 'Cancelled', id: ev.id });
@@ -207,8 +324,8 @@ export function createGame(opts: GameOptions): Game {
     return out;
   }
 
-  /** Commands that still work while paused. */
-  const PAUSE_PASSTHROUGH = new Set<Command['type']>(['resume', 'endRun']);
+  /** Commands that still work while paused (usePowerUp answers 'phase' itself). */
+  const PAUSE_PASSTHROUGH = new Set<Command['type']>(['resume', 'endRun', 'buy', 'usePowerUp', 'skipLevel']);
 
   function dispatch(cmd: Command): GameEvent[] {
     if (s.paused && !PAUSE_PASSTHROUGH.has(cmd.type)) return [];
@@ -220,7 +337,6 @@ export function createGame(opts: GameOptions): Game {
         s.playerLevel = 0;
         s.paused = false;
         s.endedByPlayer = false;
-        s.perkUses = { skip: 0, continue: 0 };
         return [newBoard(startDifficultyLevel(cmd.difficulty))];
       }
       case 'openDoor': {
@@ -237,14 +353,14 @@ export function createGame(opts: GameOptions): Game {
       case 'tick':
         return tick(cmd.dtMs);
       case 'skipLevel':
-        return skip();
+        return usePowerUp('skip');
+      case 'usePowerUp':
+        return usePowerUp(cmd.id);
+      case 'buy':
+        return buy(cmd.id);
       case 'nextLevel':
         if (s.phase !== 'LEVEL_RESULT') return [];
         return [newBoard(s.difficultyLevel + 1)];
-      case 'buyPerk':
-        if (cmd.perk === 'skip') return skip();
-        if (cmd.perk === 'continue' && s.phase === 'SUMMARY' && !s.endedByPlayer) return buy('continue');
-        return [];
       case 'acknowledgeSummary':
         if (s.phase !== 'SUMMARY') return [];
         s.phase = 'START';
@@ -265,7 +381,7 @@ export function createGame(opts: GameOptions): Game {
         tickRemainder = 0;
         s.pending = [];
         s.phase = 'SUMMARY';
-        return [{ type: 'RunEnded' }];
+        return [{ type: 'RunEnded' }, ...endFreeze()];
       default:
         return [];
     }
@@ -276,7 +392,9 @@ export function createGame(opts: GameOptions): Game {
       return {
         ...s,
         board: copyBoard(s.board),
-        perkUses: { ...s.perkUses },
+        inventory: { ...s.inventory },
+        usedThisBoard: [...s.usedThisBoard],
+        hint: s.hint && [...s.hint],
         pending: s.pending.map((e) => ({ ...e })),
       };
     },

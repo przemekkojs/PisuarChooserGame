@@ -78,10 +78,8 @@ export const LEVELS = {
 
 /** Scoring constants. */
 export const SCORING = {
-  rewardBest: 10,
-  penaltyPerCost: 3,
-  maxPenalty: 15,
+  rewardBest: 20,
+  penaltyPerCost: 6,
+  maxPenalty: 30,
 } as const;
 
-/** Base perk prices (doubled per use). */
-export const PERK_BASE = { skip: 10, continue: 15 } as const;

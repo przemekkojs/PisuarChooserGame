@@ -1,4 +1,4 @@
-import type { GameState } from '@pisuar/core';
+import { shopPrice, type GameState } from '@pisuar/core';
 import { t } from '../i18n';
 import { GAME_WIDTH } from '../constants';
 import type { Rect } from './layout';
@@ -17,6 +17,28 @@ export function summaryInfo(s: Readonly<GameState>): SummaryLook {
   return s.endedByPlayer
     ? { title: t('summary.ended'), wet: false, skin: 'hero', puddle: false }
     : { title: t('summary.peed'), wet: true, skin: 'heroPeed', puddle: true };
+}
+
+/**
+ * The peed summary's pants button: owned pants are used ("Kontynuuj (×n)");
+ * with none it buys one at the in-run price first ("Kup spodnie (750)"), disabled
+ * when coins are short. Never shown after a voluntary end of the run.
+ */
+export function pantsButtonInfo(s: Readonly<GameState>): {
+  label: string;
+  price: number;
+  buyFirst: boolean;
+  enabled: boolean;
+} {
+  const price = shopPrice('pants', true);
+  const owned = s.inventory.pants;
+  const buyFirst = owned === 0;
+  return {
+    label: buyFirst ? t('shop.buyPants', { price }) : t('summary.continueOwned', { n: owned }),
+    price,
+    buyFirst,
+    enabled: s.phase === 'SUMMARY' && !s.endedByPlayer && (!buyFirst || s.balance >= price),
+  };
 }
 
 /** Big hero on the left half, stats to his right, buttons along the bottom. */

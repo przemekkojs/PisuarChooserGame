@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { GAME_WIDTH } from '../constants';
 import { t } from '../i18n';
+import { drawItemIcon } from './itemIcons';
 import { motionTween } from './motion';
 import { makeText, OUTLINE_PX, PALETTE } from './placeholders';
 
@@ -27,6 +28,8 @@ export class GoodBanner {
   private readonly root: Phaser.GameObjects.Container;
   private readonly label: Phaser.GameObjects.Text;
   private readonly stars: Phaser.GameObjects.Graphics[] = [];
+  /** Small nose-plugs icon on the bubble's corner: the pick was scored with plugs. */
+  private readonly plugs: Phaser.GameObjects.Graphics;
 
   constructor(private readonly scene: Phaser.Scene) {
     const bubble = scene.add.graphics();
@@ -57,11 +60,16 @@ export class GoodBanner {
       this.stars.push(star);
     }
 
-    this.root = scene.add.container(0, 0, [bubble, this.label, ...this.stars]).setDepth(DEPTH).setVisible(false);
+    this.plugs = scene.add.graphics();
+    drawItemIcon(this.plugs, 'plugs', BUBBLE_W / 2 - 24, -TAIL_H - BUBBLE_H + 20, 70);
+    this.plugs.setVisible(false);
+
+    this.root = scene.add.container(0, 0, [bubble, this.label, this.plugs, ...this.stars]).setDepth(DEPTH).setVisible(false);
   }
 
-  show(anchor: { x: number; y: number }): void {
+  show(anchor: { x: number; y: number }, plugs = false): void {
     this.killTweens();
+    this.plugs.setVisible(plugs);
     this.label.setText(t('game.good'));
     const halfW = BUBBLE_W / 2 + EDGE_MARGIN;
     const x = Math.min(GAME_WIDTH - halfW, Math.max(halfW, anchor.x));
