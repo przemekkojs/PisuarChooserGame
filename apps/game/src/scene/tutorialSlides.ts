@@ -63,6 +63,7 @@ export const SLIDES: readonly Slide[] = [
   info('smelly', 'S.....'),
   info('family', 'RC...'),
   info('shySplasher', 'H..X..'),
+  info('shop', 'P...P'),
   puzzle(1, '.P...'),
   puzzle(2, '.p...'),
   puzzle(3, '..SC.'),

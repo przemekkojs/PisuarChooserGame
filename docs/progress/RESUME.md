@@ -53,3 +53,12 @@ Silnik audio (`apps/game/src/audioEngine.ts`): kanały muzyka/gra/interfejs, cro
 
 ## Tryby trudności (2026-12-10, gałąź `feat/difficulty-modes`)
 Tryby to teraz osobne zakresy: Łatwy 3–6 pisuarów (zwykli/śmierdziele, mokra podłoga/kałuże), Średni 6–12 (plus wstydliwy, nieczynny, zdarzenia sprzątacz/wychodzący), Trudny 12–18 (wszystko). Każdy przebieg w każdym trybie zaczyna od poziomu 1 (stare starty L1/L8/L15 usunięte). **Rekordy zresetowane w v2**: zapis `storage` v2 jednorazowo zeruje rekordy. Teksty menu/samouczka nie wspominały startów ani zawartości trybów, więc `strings.ts` bez zmian.
+
+## Sklep i bonusy (2026-12-12, gałąź `feat/shop-powerups`)
+- Ekonomia i katalog (`packages/core/src/economy.ts`): 9 bonusów (podpowiedź, pominięcie, spodnie, zamrożenie 3/5/10 s, zatyczki, mop, sprzątacz) + zestaw startowy; w trakcie gry ceny +50% (`IN_RUN_MARKUP`). `SCORING`: `rewardBest` 20, `penaltyPerCost` 6, `maxPenalty` 30.
+- Ceny (menu): podpowiedź 50, pominięcie 250, spodnie 500, zamrożenie 3 s 50 / 5 s 100 / 10 s 200 (kumulują się), zatyczki 200, mop 200, sprzątacz 300, zestaw startowy 700 (pominięcie + spodnie + zamrożenie 3 s + podpowiedź). `mysteryBox` (250) tylko wpisany do typów — sprzeda go plan prezentów.
+- Ekwipunek (`inventory.ts`) i zapis `storage` v3, klucz `pisuar-chooser-save-v3`, addytywny względem v2 (stare dane zachowane). Komendy/zdarzenia `usePowerUp` / `buy`; zegar zamrożenia w rdzeniu.
+- Sceny: `ShopScene` (ikona sklepu na górnym pasku w menu i w grze; w grze otwarcie pauzuje), `PowerUpBar` (pasek na dole w trakcie gry, każdy bonus raz na planszę); spodnie używane na podsumowaniu po wpadce (można dokupić na miejscu, +50%). Samouczek: slajd „Sklep i bonusy” (15 slajdów).
+- Dźwięki: ciche placeholdery, 12 pozycji w katalogu — właściciel je podmieni (`assets/ASSETS.md`).
+- Znane braki: płynność 60 FPS na urządzeniu przy 18 pisuarach NIE zmierzona; `ShopScene` bez testów jednostkowych.
+- Kolejność wdrażania: następny plan — prezenty (gifts).
