@@ -1,14 +1,16 @@
 import { emptyInventory, POWER_UP_IDS, type Difficulty, type Inventory } from '@pisuar/core';
 
-export const STORAGE_KEY = 'pisuar-chooser-save-v3';
+export const STORAGE_KEY = 'pisuar-chooser-save-v4';
 /** Older save keys, oldest first. On bump, append the previous STORAGE_KEY here. */
 const RECORDS_RESET_KEY = 'pisuar-chooser-save-v1';
-export const LEGACY_KEYS: readonly string[] = ['pisuar-chooser-save-v1', 'pisuar-chooser-save-v2'];
+export const LEGACY_KEYS: readonly string[] = ['pisuar-chooser-save-v1', 'pisuar-chooser-save-v2', 'pisuar-chooser-save-v3'];
 
 export interface Saved {
   balance: number;
   records: Record<Difficulty, number>;
   inventory: Inventory;
+  /** Mystery boxes won or bought in a run and not yet opened. */
+  pendingGifts: number;
 }
 
 export interface Storage {
@@ -25,7 +27,7 @@ const nonNegInt = (v: unknown): number =>
   typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
 
 function defaults(): Saved {
-  return { balance: 0, records: { easy: 0, medium: 0, hard: 0 }, inventory: emptyInventory() };
+  return { balance: 0, records: { easy: 0, medium: 0, hard: 0 }, inventory: emptyInventory(), pendingGifts: 0 };
 }
 
 /** Known ids only, each a non-negative integer; v1/v2 saves (no inventory) yield zeros. */
@@ -48,6 +50,7 @@ function coerce(raw: unknown): Saved {
     balance: nonNegInt(o.balance),
     records: { easy: nonNegInt(r.easy), medium: nonNegInt(r.medium), hard: nonNegInt(r.hard) },
     inventory: coerceInventory(o.inventory),
+    pendingGifts: nonNegInt(o.pendingGifts),
   };
 }
 

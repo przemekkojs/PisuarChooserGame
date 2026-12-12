@@ -12,6 +12,7 @@ describe('cueForEvent', () => {
     expect(cueForEvent('BuyDenied')).toBe('shopDenied');
   });
   it('is silent for the rest', () => {
+    expect(cueForEvent('GiftWon')).toBe('giftWon');
     for (const t of ['LevelStarted', 'Telegraphed', 'Applied', 'Paused', 'RunEnded', 'NewRecord', 'x']) {
       expect(cueForEvent(t)).toBeNull();
     }

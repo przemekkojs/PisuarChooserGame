@@ -22,6 +22,7 @@ Grafika to **ręcznie utrzymywane pliki SVG** (art pass 1: postacie jako wycinan
 | `person_late` | `assets/person_late.svg` | 160×420, SVG | Spóźnialski: pomarańczowa koszulka, w biegu (krok, ręka w ruchu), pot i kreski pędu | Mignięcie na slocie po zastosowaniu zapowiedzi „przyjście”; jeden obraz (bez rigu), ten sam kadr co postacie. |
 | `cleaner` | `assets/cleaner.svg` | 160×420, SVG | Sprzątacz: zielony kombinezon i czapka, mop w prawej ręce, wiaderko z wodą | Mignięcie na slocie po zastosowaniu zapowiedzi „mop” (podłoga staje się czysta); jeden obraz (bez rigu). |
 | `shadow` | `assets/shadow.svg` | 160×280, SVG | Półprzezroczysty ciemny cień kształtu pisuara | Pulsujący znacznik zapowiedzi na slocie; na nim rysowany jest glif rodzaju zdarzenia (`shadowFor`). Placeholder. |
+| `gift_box` | `assets/gift_box.svg` | 160×160, SVG | Pudełko-niespodzianka: fioletowe z złotą wstążką i kokardą | Licznik prezentów w grze (obok paska power-upów) i bąbel „wygrany prezent” lecący z planszy do licznika. Placeholder. |
 | `bg_wall` | `assets/bg_wall.svg` | 1920×1080, SVG | Ściana toalety: ciemne niebieskoszare kafle, pas turkusowych kafli, winieta | Tło całego ekranu gry (rozciągane do 1920×1080). Niski kontrast, aby nie przeszkadzać planszy; bez przezroczystości. |
 | `bg_floor` | `assets/bg_floor.svg` | 1920×380, SVG | Podłoga w perspektywie (szachownica kafli), listwa przypodłogowa u góry | Dolne 380 px ekranu, pod rzędem pisuarów. |
 | `hero` | `assets/hero.svg` | 220×420, SVG | Bohater w suchych spodniach: złożony rig `hero_*` w pozie spoczynkowej | Ekran podsumowania („Zsikałeś się!”), skala 0,8, wyrównany do dołu (spód na y=500, `SummaryOverlay`). Ten sam kadr i pozycja co `hero_wet` i co złożony rig. |
@@ -125,6 +126,10 @@ Kanały: `music` (suwak „Muzyka”), `game` i `ui` (suwak „Efekty”).
 | `pu_plugs` | `audio/pu_plugs.wav` | game | Użycie zatyczek | ≈ 0,5 s |
 | `pu_mop` | `audio/pu_mop.wav` | game | Użycie mopa | ≈ 0,5 s |
 | `pu_cleaner` | `audio/pu_cleaner.wav` | game | Użycie sprzątacza | ≈ 0,5 s |
+| `gift_won` | `audio/gift_won.wav` | game | Wygrany prezent (pudełko leci do licznika) | ≈ 0,5 s |
+| `gift_open` | `audio/gift_open.wav` | ui | Otwarcie prezentu (ekran rozpakowania) | ≈ 0,5 s |
+| `gift_coins` | `audio/gift_coins.wav` | ui | Prezent: monety | ≈ 0,5 s |
+| `gift_powerup` | `audio/gift_powerup.wav` | ui | Prezent: power-up | ≈ 0,7 s |
 | `tick` | `audio/tick.wav` | game | Tykanie (nieużywane) | ≈ 0,1 s |
 
 Silnik: `apps/game/src/audioEngine.ts` (crossfade pętli i motywów, wygaszanie, pauza).

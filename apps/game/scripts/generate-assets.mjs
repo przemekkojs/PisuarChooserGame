@@ -16,6 +16,7 @@ const LENGTHS = {
   pop: 0.5, btn_green: 0.3, btn_yellow: 0.3, btn_red: 0.3, pick_occupied: 0.3, tick: 0.1,
   shop_denied: 0.5, shop_bought: 0.5, pu_none: 0.5, pu_used: 0.5, pu_hint: 0.5, pu_skip: 0.5,
   pu_pants: 0.5, pu_freeze: 0.5, pu_freeze_end: 0.5, pu_plugs: 0.5, pu_mop: 0.5, pu_cleaner: 0.5,
+  gift_won: 0.5, gift_open: 0.5, gift_coins: 0.5, gift_powerup: 0.7,
 };
 
 // Silence of `seconds`: 16-bit PCM mono 8000 Hz (small files; the real sounds replace them).

@@ -20,11 +20,11 @@ describe('shop catalogue', () => {
     const prices = Object.fromEntries(SHOP.map((i) => [i.id, i.price]));
     expect(prices).toEqual({
       hint: 50, skip: 250, pants: 500, freeze1: 50, freeze2: 100, freeze3: 200,
-      plugs: 200, mop: 200, cleaner: 300, starter: 700,
+      plugs: 200, mop: 200, cleaner: 300, starter: 700, mysteryBox: 250,
     });
   });
-  it('excludes mysteryBox for now', () => {
-    expect(SHOP.some((i) => i.id === 'mysteryBox')).toBe(false);
+  it('mysteryBox has no contents', () => {
+    expect(SHOP.find((i) => i.id === 'mysteryBox')!.contents).toEqual({});
   });
   it('singles contain one of themselves; starter bundles four', () => {
     for (const id of POWER_UP_IDS) {

@@ -100,6 +100,13 @@ export const PL = {
   'item.cleaner.desc': 'Zatyczki i mop naraz.',
   'item.starter.name': 'Koszyk Starter',
   'item.starter.desc': '1 pominięcie, 1 nowe spodnie, 1 zamrożenie I, 1 podpowiedź: oszczędzasz {n} monet.',
+  'item.mysteryBox.name': 'Paczka niespodzianka',
+  'item.mysteryBox.desc': 'Losowa nagroda: 100–500 monet albo (rzadko) darmowy bonus. Kupiona w menu otwiera się od razu, kupiona w grze — po powrocie do menu.',
+  'gift.title': 'Prezenty ({n})',
+  'gift.coins': '+{n} monet',
+  'gift.total': 'Razem: {list}',
+  'gift.tapToSkip': 'Dotknij, aby pominąć',
+  'gift.ok': 'OK',
 } as const;
 
 export const EN: Record<keyof typeof PL, string> = {
@@ -203,6 +210,13 @@ export const EN: Record<keyof typeof PL, string> = {
   'item.cleaner.desc': 'Nose plugs and mop together.',
   'item.starter.name': 'Starter Basket',
   'item.starter.desc': '1 skip, 1 new pants, 1 freeze I, 1 hint: you save {n} coins.',
+  'item.mysteryBox.name': 'Mystery box',
+  'item.mysteryBox.desc': 'A random prize: 100–500 coins or (rarely) a free power-up. Bought in the menu it opens at once; bought in a run, back in the menu.',
+  'gift.title': 'Gifts ({n})',
+  'gift.coins': '+{n} coins',
+  'gift.total': 'Total: {list}',
+  'gift.tapToSkip': 'Tap to skip',
+  'gift.ok': 'OK',
 };
 
 export type StringKey = keyof typeof PL;

@@ -39,6 +39,7 @@ import { rigKindOf } from './rigData';
 import { t } from '../i18n';
 import { cameraShake, motionTween } from './motion';
 import { PowerUpBar } from './PowerUpBar';
+import { GiftCounter } from './GiftCounter';
 import { HintArrows } from './HintArrows';
 import { FREEZE_TIMER_COLOR, FreezeFx } from './FreezeFx';
 import { drawItemIcon } from './itemIcons';
@@ -113,6 +114,7 @@ export class GameScene extends Phaser.Scene {
   private highlights!: Phaser.GameObjects.Graphics;
   private door!: Phaser.GameObjects.Container;
   private bar!: PowerUpBar;
+  private giftCounter!: GiftCounter;
   private hintArrows!: HintArrows;
   private freezeFx!: FreezeFx;
   /** Big power-up icon flashed over the board (plugs / mop / cleaner); redrawn per use. */
@@ -225,6 +227,7 @@ export class GameScene extends Phaser.Scene {
     this.puFlash = this.add.graphics().setDepth(PU_FX_DEPTH).setVisible(false);
     this.mopWipe = this.add.rectangle(0, 0, 220, 10, 0xffffff, 0.7).setDepth(PU_FX_DEPTH).setVisible(false);
     this.bar = new PowerUpBar(this);
+    this.giftCounter = new GiftCounter(this);
 
     this.pauseBg = this.add.graphics().setDepth(BAR_DEPTH);
     outlinedRect(this.pauseBg, PAUSE_RECT, PALETTE.button);
@@ -543,6 +546,9 @@ export class GameScene extends Phaser.Scene {
           // Only a freeze running out is announced; a pick / skip / timeout has its own sound.
           if (s.phase === 'PLAYING') audio.playCue('puFreezeEnd');
           break;
+        case 'GiftWon':
+          this.giftCounter.won();
+          break;
         case 'Bought':
           this.say(`−${ev.price}`, PALETTE.textDim);
           break;
@@ -664,6 +670,8 @@ export class GameScene extends Phaser.Scene {
     // The bar is shown with the board: not behind the closed door, the pause screen or the summary.
     this.bar.setVisible(!s.paused && (s.phase === 'PLAYING' || s.phase === 'LEVEL_RESULT'));
     this.bar.refresh(s);
+    this.giftCounter.setVisible(!s.paused && (s.phase === 'PLAYING' || s.phase === 'LEVEL_RESULT'));
+    this.giftCounter.refresh(s);
     const showPause = this.canPause(s);
     this.pauseBg.setVisible(showPause);
     this.pauseText.setVisible(showPause);

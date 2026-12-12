@@ -17,6 +17,7 @@ import { TopBar, drawShopIcon } from './TopBar';
 import { drawStyledButton } from './buttonStyle';
 import { BAR_DEPTH, shopIconRect } from './topBarLayout';
 import type { ShopSceneData } from './ShopScene';
+import { GiftUnpackOverlay } from './GiftUnpackOverlay';
 
 export interface StartSceneData {
   session: Session;
@@ -33,6 +34,7 @@ export class StartScene extends Phaser.Scene {
   private session!: Session;
   private lockedUntil = 0;
   private settingsOverlay!: SettingsOverlay;
+  private gifts!: GiftUnpackOverlay;
 
   constructor() {
     super('StartScene');
@@ -52,7 +54,8 @@ export class StartScene extends Phaser.Scene {
     const backdrop = new MenuBackdrop(this);
     backdrop.start();
     makeText(this, width / 2, MENU_TITLE_Y, 120, 'Pisuar Chooser');
-    new TopBar(this).setBalance(this.session.getBalance());
+    const topBar = new TopBar(this);
+    topBar.setBalance(this.session.getBalance());
 
     const g = this.add.graphics();
     for (const b of MENU_BUTTONS) {
@@ -67,11 +70,16 @@ export class StartScene extends Phaser.Scene {
     this.settingsOverlay = new SettingsOverlay(this, () => {
       this.lockedUntil = this.time.now + START_LOCK_MS;
     });
+    this.gifts = new GiftUnpackOverlay(this, () => {
+      topBar.setBalance(this.session.getBalance());
+      this.lockedUntil = this.time.now + START_LOCK_MS;
+    });
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onTap(p.x, p.y));
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.settingsOverlay.pointerMove(p.x));
     this.input.on('pointerup', () => this.settingsOverlay.pointerUp());
     const offBack = onBackButton(() => {
-      if (this.settingsOverlay.visible) {
+      if (this.gifts.visible) this.gifts.back();
+      else if (this.settingsOverlay.visible) {
         this.settingsOverlay.hide();
         audio.playCue('pop');
       }
@@ -79,10 +87,31 @@ export class StartScene extends Phaser.Scene {
     });
     // Music: the menu theme is shared with the tutorial, so it keeps playing across them.
     audio.setTheme('menu');
+    this.openPendingGifts();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       backdrop.stop();
       offBack();
     });
+  }
+
+  /**
+   * Boxes won (or bought) in the last runs: one `openGifts` call rolls and credits them all
+   * up front; the overlay only shows the results. Nothing pending: no overlay, no delay.
+   */
+  private openPendingGifts(): void {
+    const n = this.session.getPendingGifts();
+    if (n <= 0) return;
+    this.gifts.show(t('gift.title', { n }), n);
+    // openGifts never rejects (the save queue swallows storage errors); should that ever
+    // break, close the overlay rather than leave the menu stuck behind closed boxes.
+    this.session.openGifts().then(
+      (prizes) => {
+        if (this.sys.isActive()) this.gifts.play(prizes);
+      },
+      () => {
+        if (this.sys.isActive()) this.gifts.dismiss();
+      },
+    );
   }
 
   /** Gear button drawn from shapes (a ring with teeth); opens the settings window. */
@@ -110,6 +139,7 @@ export class StartScene extends Phaser.Scene {
   }
 
   private onTap(x: number, y: number): void {
+    if (this.gifts.pointerDown(x, y)) return;
     if (this.settingsOverlay.pointerDown(x, y)) return;
     if (this.time.now < this.lockedUntil) return;
     if (contains(GEAR_RECT, x, y)) {

@@ -1253,3 +1253,78 @@ describe('power-ups', () => {
     });
   });
 });
+
+describe('gifts', () => {
+  function started(): Game {
+    const g = mk();
+    g.dispatch({ type: 'startGame', difficulty: 'easy' });
+    return g;
+  }
+  /** Solves the current board and moves on; returns the pick events. */
+  function solve(g: Game): GameEvent[] {
+    g.dispatch({ type: 'openDoor' });
+    const ev = g.dispatch({ type: 'pickUrinal', index: bestIndex(g) });
+    g.dispatch({ type: 'nextLevel' });
+    return ev;
+  }
+
+  it('the 10th solved board emits GiftWon and resets the counter', () => {
+    const g = started();
+    for (let i = 1; i < 10; i++) {
+      expect(solve(g).some((e) => e.type === 'GiftWon')).toBe(false);
+      expect(g.state.solvedSinceGift).toBe(i);
+    }
+    expect(solve(g)).toContainEqual({ type: 'GiftWon', total: 1 });
+    expect(g.state.solvedSinceGift).toBe(0);
+    expect(g.state.giftsWon).toBe(1);
+  });
+
+  it('a worse free pick counts', () => {
+    const g = started();
+    g.dispatch({ type: 'openDoor' });
+    g.dispatch({ type: 'pickUrinal', index: worseIndex(g) });
+    expect(g.state.solvedSinceGift).toBe(1);
+  });
+
+  it('skipped and peed boards do not advance; pants keeps the counter', () => {
+    const g = started();
+    solve(g);
+    g.dispatch({ type: 'openDoor' });
+    g.dispatch({ type: 'pickUrinal', index: occupiedIndex(g) });
+    expect(g.state.solvedSinceGift).toBe(1);
+    const g2 = mk({ inventory: { skip: 1, pants: 1 } });
+    g2.dispatch({ type: 'startGame', difficulty: 'easy' });
+    solve(g2);
+    g2.dispatch({ type: 'openDoor' });
+    g2.dispatch({ type: 'usePowerUp', id: 'skip' });
+    expect(g2.state.solvedSinceGift).toBe(1);
+    g2.dispatch({ type: 'openDoor' });
+    g2.dispatch({ type: 'tick', dtMs: 10 * 60 * 1000 });
+    expect(g2.state.phase).toBe('SUMMARY');
+    g2.dispatch({ type: 'usePowerUp', id: 'pants' });
+    expect(g2.state.solvedSinceGift).toBe(1);
+  });
+
+  it('a new run resets both', () => {
+    const g = started();
+    for (let i = 0; i < 10; i++) solve(g);
+    solve(g);
+    expect(g.state.giftsWon).toBe(1);
+    g.dispatch({ type: 'endRun' });
+    g.dispatch({ type: 'acknowledgeSummary' });
+    g.dispatch({ type: 'startGame', difficulty: 'easy' });
+    expect(g.state.solvedSinceGift).toBe(0);
+    expect(g.state.giftsWon).toBe(0);
+  });
+
+  it('buying mysteryBox emits Bought, charges, and adds no inventory item', () => {
+    const g = mk({ balance: 1000 });
+    const before = { ...g.state.inventory };
+    expect(g.dispatch({ type: 'buy', id: 'mysteryBox' })).toEqual([{ type: 'Bought', id: 'mysteryBox', price: 250 }]);
+    expect(g.state.balance).toBe(750);
+    expect(g.state.inventory).toEqual(before);
+    const r = mk({ balance: 1000 });
+    r.dispatch({ type: 'startGame', difficulty: 'easy' });
+    expect(r.dispatch({ type: 'buy', id: 'mysteryBox' })).toEqual([{ type: 'Bought', id: 'mysteryBox', price: 375 }]);
+  });
+});

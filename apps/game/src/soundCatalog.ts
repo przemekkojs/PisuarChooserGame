@@ -39,6 +39,10 @@ export const SOUNDS: readonly SoundDef[] = [
   { key: 'pu_plugs', channel: 'game', seconds: 0.5, event: 'Użycie zatyczek' },
   { key: 'pu_mop', channel: 'game', seconds: 0.5, event: 'Użycie mopa' },
   { key: 'pu_cleaner', channel: 'game', seconds: 0.5, event: 'Użycie sprzątacza' },
+  { key: 'gift_won', channel: 'game', seconds: 0.5, event: 'Wygrany prezent (pudełko leci do licznika)' },
+  { key: 'gift_open', channel: 'ui', seconds: 0.5, event: 'Otwarcie prezentu (ekran rozpakowania)' },
+  { key: 'gift_coins', channel: 'ui', seconds: 0.5, event: 'Prezent: monety' },
+  { key: 'gift_powerup', channel: 'ui', seconds: 0.7, event: 'Prezent: power-up' },
   { key: 'tick', channel: 'game', seconds: 0.1, event: 'Tykanie (nieużywane)' },
 ];
 
@@ -49,7 +53,8 @@ export type Cue =
   | 'relief' | 'displeasure' | 'creak' | 'peedSting' | 'pop'
   | 'btnGreen' | 'btnYellow' | 'btnRed' | 'pickOccupied'
   | 'shopDenied' | 'shopBought' | 'puNone' | 'puUsed' | 'puHint' | 'puSkip' | 'puPants'
-  | 'puFreeze' | 'puFreezeEnd' | 'puPlugs' | 'puMop' | 'puCleaner';
+  | 'puFreeze' | 'puFreezeEnd' | 'puPlugs' | 'puMop' | 'puCleaner'
+  | 'giftWon' | 'giftOpen' | 'giftCoins' | 'giftPowerUp';
 export const CUE_KEYS: Record<Cue, readonly string[]> = {
   relief: ['relief_1', 'relief_2', 'relief_3'],
   displeasure: ['displeasure_1', 'displeasure_2', 'displeasure_3'],
@@ -72,6 +77,10 @@ export const CUE_KEYS: Record<Cue, readonly string[]> = {
   puPlugs: ['pu_plugs'],
   puMop: ['pu_mop'],
   puCleaner: ['pu_cleaner'],
+  giftWon: ['gift_won'],
+  giftOpen: ['gift_open'],
+  giftCoins: ['gift_coins'],
+  giftPowerUp: ['gift_powerup'],
 };
 
 export type LoopCue = 'heartSlow' | 'heartFast';
@@ -87,6 +96,7 @@ export function cueForEvent(type: string): Cue | null {
     case 'TimedOut': return 'peedSting';
     case 'Bought': return 'shopBought';
     case 'BuyDenied': return 'shopDenied';
+    case 'GiftWon': return 'giftWon';
     default: return null;
   }
 }

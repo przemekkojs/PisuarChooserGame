@@ -5,7 +5,7 @@ export const POWER_UP_IDS: readonly PowerUpId[] = [
   'hint', 'skip', 'pants', 'freeze1', 'freeze2', 'freeze3', 'plugs', 'mop', 'cleaner',
 ];
 
-/** mysteryBox is listed for typing/pricing but sold by the gifts plan. */
+/** mysteryBox has no inventory slot: buying it only pays; the session rolls the prize. */
 export type ShopItemId = PowerUpId | 'starter' | 'mysteryBox';
 
 export interface ShopItem {
@@ -25,6 +25,7 @@ const single = (id: PowerUpId): ShopItem => ({ id, price: PRICES[id], contents: 
 export const SHOP: readonly ShopItem[] = [
   { id: 'starter', price: PRICES.starter, contents: { skip: 1, pants: 1, freeze1: 1, hint: 1 } },
   ...POWER_UP_IDS.map(single),
+  { id: 'mysteryBox', price: PRICES.mysteryBox, contents: {} },
 ];
 
 export const IN_RUN_MARKUP = 1.5;

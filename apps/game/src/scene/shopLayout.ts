@@ -7,7 +7,7 @@ import { BAR_H, LEFT_SLOT } from './topBarLayout';
 /** Smallest tap target edge (px of the 1080 px canvas). */
 export const MIN_TOUCH = 96;
 
-const MAX_COLS = 5;
+const MAX_COLS = 6;
 const SIDE_MARGIN = 80;
 const GAP_X = 56;
 const GAP_Y = 36;
@@ -19,7 +19,7 @@ const MAX_H = 440;
 const HELP_INSET = 6;
 
 /**
- * One urinal-basket per item, in rows of up to five, each row centred; a "?"
+ * One urinal-basket per item, in rows of up to six (the whole shop in two rows), each row centred; a "?"
  * button in each basket's top-right corner. The basket rect is the buy target
  * (urinal art on top, price at the bottom); the "?" takes precedence.
  */
