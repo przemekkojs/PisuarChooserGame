@@ -12,6 +12,7 @@ import { createPhaserHost, gameTicker } from './phaserHost';
 import { GameScene } from './scene/GameScene';
 import { PreloadScene } from './scene/PreloadScene';
 import { TutorialScene } from './scene/TutorialScene';
+import { ShopScene } from './scene/ShopScene';
 import { StartScene, type StartSceneData } from './scene/StartScene';
 
 /**
@@ -58,6 +59,7 @@ async function boot(): Promise<void> {
   phaser.scene.add('GameScene', GameScene, false);
   phaser.scene.add('StartScene', StartScene, false);
   phaser.scene.add('TutorialScene', TutorialScene, false);
+  phaser.scene.add('ShopScene', ShopScene, false);
   phaser.scene.add('PreloadScene', PreloadScene, true, data);
 }
 

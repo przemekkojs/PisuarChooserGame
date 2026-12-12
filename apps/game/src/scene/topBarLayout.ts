@@ -12,3 +12,15 @@ export const LEFT_SLOT: Rect = { x: 16, y: 10, w: 100, h: 100 };
 export function insideBar(y: number): boolean {
   return y < BAR_H;
 }
+
+const SLOT_GAP = 16;
+
+/**
+ * Shop icon, left-slot sized, next to the scene control: right of the pause
+ * button in a run, right of the gear and the "?" (tutorial) in the menu.
+ */
+export function shopIconRect(screen: 'menu' | 'game'): Rect {
+  const step = LEFT_SLOT.w + SLOT_GAP;
+  const n = screen === 'menu' ? 2 : 1;
+  return { x: LEFT_SLOT.x + n * step, y: LEFT_SLOT.y, w: LEFT_SLOT.w, h: LEFT_SLOT.h };
+}

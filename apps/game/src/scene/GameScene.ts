@@ -4,8 +4,9 @@ import type { Session } from '../session';
 import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
 import { contains, floorStripH, hitIndex, standRect, urinalRects, type Rect } from './layout';
 import { actualLoss, formatTime, hudModel } from './format';
-import { TopBar } from './TopBar';
-import { BAR_DEPTH, BAR_H, LEFT_SLOT, insideBar } from './topBarLayout';
+import { TopBar, drawShopIcon } from './TopBar';
+import { BAR_DEPTH, BAR_H, LEFT_SLOT, insideBar, shopIconRect } from './topBarLayout';
+import type { ShopPort, ShopSceneData } from './ShopScene';
 import { skipInfo } from './perkInfo';
 import { audio } from '../audioEngine';
 import { heartState } from '../heart';
@@ -67,6 +68,10 @@ const GLYPH_PX = 100;
 const FLOOR_H = IMAGE_SIZES.bg_floor!.h;
 /** Pause button in the top-left corner of the HUD. */
 const PAUSE_RECT: Rect = LEFT_SLOT;
+/** Shop button next to the pause button. */
+const SHOP_RECT: Rect = shopIconRect('game');
+/** Ignore taps this long after coming back from the shop. */
+const SHOP_RETURN_LOCK_MS = 300;
 /** Bottom-right corner, clear of the centred HUD/timer and the urinal row. */
 const SKIP_RECT: Rect = { x: GAME_WIDTH - 32 - 460, y: GAME_HEIGHT - 32 - 110, w: 460, h: 110 };
 /** Centred door, same 700:1100 proportion as the `door` art. */
@@ -106,6 +111,9 @@ export class GameScene extends Phaser.Scene {
   private pause!: PauseOverlay;
   private pauseBg!: Phaser.GameObjects.Graphics;
   private pauseText!: Phaser.GameObjects.Text;
+  private shopIcon!: Phaser.GameObjects.Graphics;
+  /** The shop scene runs on top; this scene is paused (Phaser) under it. */
+  private shopOpen = false;
 
   /** Ignore taps until this scene time (door animation in progress). */
   private inputLockedUntil = 0;
@@ -142,6 +150,7 @@ export class GameScene extends Phaser.Scene {
     this.inputLockedUntil = 0;
     this.lastSkipEnabled = null;
     this.perf = null;
+    this.shopOpen = false;
   }
 
   create(): void {
@@ -190,6 +199,7 @@ export class GameScene extends Phaser.Scene {
     this.pauseBg = this.add.graphics().setDepth(BAR_DEPTH);
     outlinedRect(this.pauseBg, PAUSE_RECT, PALETTE.button);
     this.pauseText = makeText(this, PAUSE_RECT.x + PAUSE_RECT.w / 2, PAUSE_RECT.y + PAUSE_RECT.h / 2, 56, 'II').setDepth(BAR_DEPTH);
+    this.shopIcon = drawShopIcon(this, SHOP_RECT, PALETTE.button, PALETTE.outline);
     this.pause = new PauseOverlay(this, {
       onResume: () => {
         audio.playCue('btnGreen');
@@ -225,6 +235,9 @@ export class GameScene extends Phaser.Scene {
     if (perfEnabled(import.meta.env.MODE, window.location.search)) this.perf = new PerfOverlay(this);
     audio.setTheme('game');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      // Leaving the run (e.g. app backgrounded) while the shop is open closes the shop too.
+      if (this.shopOpen) this.scene.stop('ShopScene');
+      this.shopOpen = false;
       audio.setHeart('none');
       audio.setPaused(false);
       offHidden();
@@ -252,6 +265,11 @@ export class GameScene extends Phaser.Scene {
 
   private onTap(x: number, y: number): void {
     if (this.summary.tap(x, y)) return;
+    // Checked before the pause overlay: the shop can also be opened from the pause screen.
+    if (this.canShop(this.run.state) && contains(SHOP_RECT, x, y)) {
+      this.openShop();
+      return;
+    }
     if (this.pause.tap(x, y)) return;
     if (this.time.now < this.inputLockedUntil) return;
     const s = this.run.state;
@@ -290,8 +308,58 @@ export class GameScene extends Phaser.Scene {
     return !s.paused && (s.phase === 'PLAYING' || s.phase === 'DOOR_CLOSED');
   }
 
+  /** The shop is available while a board is up (door closed or playing), paused or not. */
+  private canShop(s: Readonly<GameState>): boolean {
+    return !this.shopOpen && (s.phase === 'PLAYING' || s.phase === 'DOOR_CLOSED');
+  }
+
+  /**
+   * Opens the shop over the run. The run is paused like with the pause button;
+   * closing the shop resumes it, unless it was already paused before (then the
+   * pause screen is still there). Purchases go through the running game so
+   * its saves (Bought events) keep them.
+   */
+  private openShop(): void {
+    const wasPaused = this.run.state.paused;
+    // Pausing plays its own pop.
+    if (wasPaused) audio.playCue('pop');
+    else this.dispatch({ type: 'pause' });
+    this.shopOpen = true;
+    const port: ShopPort = {
+      balance: () => this.run.state.balance,
+      inventory: () => ({ ...this.run.state.inventory }),
+      buy: (id) => {
+        this.balanceBefore = this.run.state.balance;
+        const events = this.run.dispatch({ type: 'buy', id });
+        const s = this.run.state;
+        // Persist only: the shop plays its own sounds and feedback.
+        if (events.length > 0) void this.session.onEvents(s.difficulty, s, events);
+        this.refreshHud(s);
+        const ev = events.find((e) => e.type === 'Bought' || e.type === 'BuyDenied');
+        const price = ev && 'price' in ev ? ev.price : 0;
+        return ev?.type === 'Bought' ? { ok: true, price } : { ok: false, price };
+      },
+    };
+    const data: ShopSceneData = {
+      inRun: true,
+      port,
+      onClose: () => {
+        this.shopOpen = false;
+        this.scene.resume();
+        this.inputLockedUntil = this.time.now + SHOP_RETURN_LOCK_MS;
+        if (!wasPaused && this.run.state.paused) this.dispatch({ type: 'resume' });
+        else this.refreshHud(this.run.state);
+      },
+    };
+    this.scene.launch('ShopScene', data);
+    this.scene.bringToTop('ShopScene');
+    this.scene.pause();
+  }
+
   /** System "Wstecz": pause / resume / summary OK (exit lives on the start screen). */
   private onBack(): void {
+    // The shop scene handles back while it is open.
+    if (this.shopOpen) return;
     const s = this.run.state;
     const screen = s.phase === 'SUMMARY' ? 'summary' : 'play';
     // Same gate as the HUD pause button: no pause during the level result / door opening.
@@ -534,6 +602,7 @@ export class GameScene extends Phaser.Scene {
     const showPause = this.canPause(s);
     this.pauseBg.setVisible(showPause);
     this.pauseText.setVisible(showPause);
+    this.shopIcon.setVisible(this.canShop(s));
     if (this.summary.visible) this.summary.refresh(s);
   }
 

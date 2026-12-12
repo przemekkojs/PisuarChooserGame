@@ -39,3 +39,33 @@ export class TopBar {
     else this.centre.setText(text).setVisible(true);
   }
 }
+
+/** Shop button for the top bar: a little basket with a coin, drawn from shapes. */
+export function drawShopIcon(scene: Phaser.Scene, r: Rect, button: number, outline: number): Phaser.GameObjects.Graphics {
+  const g = scene.add.graphics().setDepth(BAR_DEPTH);
+  g.fillStyle(button, 1);
+  g.fillRoundedRect(r.x, r.y, r.w, r.h, 12);
+  g.lineStyle(6, outline, 1);
+  g.strokeRoundedRect(r.x, r.y, r.w, r.h, 12);
+  const cx = r.x + r.w / 2;
+  const cy = r.y + r.h / 2;
+  const k = r.w / 100;
+  // Handle, then the basket body over it.
+  g.lineStyle(7 * k, 0xdfe6ee, 1);
+  g.beginPath();
+  g.arc(cx, cy - 2 * k, 24 * k, Math.PI, 0, false);
+  g.strokePath();
+  g.fillStyle(0xdfe6ee, 1);
+  g.fillPoints(
+    [
+      { x: cx - 36 * k, y: cy - 4 * k }, { x: cx + 36 * k, y: cy - 4 * k },
+      { x: cx + 26 * k, y: cy + 32 * k }, { x: cx - 26 * k, y: cy + 32 * k },
+    ],
+    true,
+  );
+  g.fillStyle(0xb8860b, 1);
+  g.fillCircle(cx, cy + 13 * k, 12 * k);
+  g.fillStyle(0xf5c542, 1);
+  g.fillCircle(cx, cy + 13 * k, 9 * k);
+  return g;
+}

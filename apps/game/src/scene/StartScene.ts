@@ -13,9 +13,10 @@ import { SettingsOverlay } from './SettingsOverlay';
 import { GEAR_RECT, HELP_RECT } from './settingsLayout';
 import { MenuBackdrop } from './menuBackdrop';
 import { MENU_BUTTONS, MENU_BUTTON_ALPHA, MENU_TITLE_Y, menuButtonLabel } from './menuButtons';
-import { TopBar } from './TopBar';
+import { TopBar, drawShopIcon } from './TopBar';
 import { drawStyledButton } from './buttonStyle';
-import { BAR_DEPTH } from './topBarLayout';
+import { BAR_DEPTH, shopIconRect } from './topBarLayout';
+import type { ShopSceneData } from './ShopScene';
 
 export interface StartSceneData {
   session: Session;
@@ -62,6 +63,7 @@ export class StartScene extends Phaser.Scene {
 
     this.drawGear();
     this.drawHelp();
+    drawShopIcon(this, shopIconRect('menu'), PALETTE.button, PALETTE.outline);
     this.settingsOverlay = new SettingsOverlay(this, () => {
       this.lockedUntil = this.time.now + START_LOCK_MS;
     });
@@ -118,6 +120,12 @@ export class StartScene extends Phaser.Scene {
     if (contains(HELP_RECT, x, y)) {
       audio.playCue('pop');
       this.scene.start('TutorialScene', { session: this.session, firstRun: false });
+      return;
+    }
+    if (contains(shopIconRect('menu'), x, y)) {
+      audio.playCue('pop');
+      const data: ShopSceneData = { inRun: false, session: this.session };
+      this.scene.start('ShopScene', data);
       return;
     }
     const b = MENU_BUTTONS.find((btn) => contains(btn.rect, x, y));
