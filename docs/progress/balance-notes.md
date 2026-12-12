@@ -25,7 +25,7 @@ Przed strojeniem (stare stałe): poziom 1 miał P=0.333 (za mało), poziom 30 P=
 - `timeStepMs` 400 -> 300: czas dochodzi do minimum 3000 ms dopiero ok. poziomu 40, więc trudność rośnie do końca zakresu.
 
 ## Ekonomia (spec 5.4)
-`PERK_BASE.skip = 10 = SCORING.rewardBest` — pierwszy "Pomiń" kosztuje dokładnie jeden dobrze rozegrany poziom; zasada podwajania bez zmian. `PERK_BASE.continue = 15` bez zmian.
+`SCORING`: `rewardBest` 20, `penaltyPerCost` 6, `maxPenalty` 30; `PERK_BASE` usunięte, ceny power-upów w tabeli sklepu (`economy.ts`: hint 50, skip 250, pants 500, freeze 50/100/200, plugs 200, mop 200, cleaner 300, starter 700; w trakcie tury +50%).
 
 ## Uwagi
 - Trudność jest niemalejąca na 1..40 z jednym deterministycznym wyjątkiem: poziom 12 (8.50 -> 8.47, -0.35%). Ziarna są stałe, więc to cecha konfiguracji, nie szum losowania; test `balance.test.ts` dopuszcza tolerancję 2% na poziom. Próbkowanie siatki personEvery/wetEvery/peeEvery nie dało konfiguracji bez żadnego spadku, a ta ma najmniejszy.

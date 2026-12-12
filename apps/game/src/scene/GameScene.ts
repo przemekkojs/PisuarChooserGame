@@ -84,6 +84,11 @@ const MOP_WIPE_MS = 450;
 // Starts below the big timer under the top bar.
 const DOOR_RECT: Rect = { x: (GAME_WIDTH - 520) / 2, y: 250, w: 520, h: 800 };
 
+/** Compact identity of a hint array for change detection ('' = none). */
+function hintKeyOf(hint: readonly number[] | null): string {
+  return hint ? hint.join(',') : '';
+}
+
 export class GameScene extends Phaser.Scene {
   private run!: Game;
   private session!: Session;
@@ -117,6 +122,8 @@ export class GameScene extends Phaser.Scene {
   private msgPlugs!: Phaser.GameObjects.Graphics;
   /** Best urinals of the last pick (hint arrows turn green / red), null while playing. */
   private hintBest: number[] | null = null;
+  /** `hint` as last drawn (see `hintKeyOf`). */
+  private hintKey = '';
   /** The next Resumed plays no pop (the shop already played one on closing). */
   private silentResume = false;
   private topBar!: TopBar;
@@ -127,11 +134,11 @@ export class GameScene extends Phaser.Scene {
   private pause!: PauseOverlay;
   private pauseBg!: Phaser.GameObjects.Graphics;
   private pauseText!: Phaser.GameObjects.Text;
-  private shopIcon!: Phaser.GameObjects.Graphics;
+  private shopIcon!: Phaser.GameObjects.Image;
   /** The shop scene runs on top; this scene is paused (Phaser) under it. */
   private shopOpen = false;
 
-  /** Ignore taps until this scene time (door animation in progress). */
+  /** Ignore taps until this game-loop time (door animation, just back from the shop); see `loopNow`. */
   private inputLockedUntil = 0;
   private reactionFx!: ReactionFx;
   private goodBanner!: GoodBanner;
@@ -166,6 +173,7 @@ export class GameScene extends Phaser.Scene {
     this.perf = null;
     this.shopOpen = false;
     this.hintBest = null;
+    this.hintKey = '';
     this.silentResume = false;
   }
 
@@ -291,12 +299,12 @@ export class GameScene extends Phaser.Scene {
     if (this.summary.tap(x, y)) return;
     // Checked before the pause overlay: the shop can also be opened from the pause screen.
     // Same input lock as the pause button (door opening, just back from the shop).
-    if (this.canShop(this.run.state) && contains(SHOP_RECT, x, y) && this.time.now >= this.inputLockedUntil) {
+    if (this.canShop(this.run.state) && contains(SHOP_RECT, x, y) && this.loopNow() >= this.inputLockedUntil) {
       this.openShop();
       return;
     }
     if (this.pause.tap(x, y)) return;
-    if (this.time.now < this.inputLockedUntil) return;
+    if (this.loopNow() < this.inputLockedUntil) return;
     const s = this.run.state;
     // A tap may skip the wait after a pick (never right away after a wrong one: the reaction explains it).
     if (
@@ -374,7 +382,8 @@ export class GameScene extends Phaser.Scene {
       onClose: () => {
         this.shopOpen = false;
         this.scene.resume();
-        this.inputLockedUntil = this.time.now + SHOP_RETURN_LOCK_MS;
+        // The scene clock was frozen while the shop was open: lock on the game loop clock.
+        this.inputLockedUntil = this.loopNow() + SHOP_RETURN_LOCK_MS;
         // The shop played the closing pop; the resume must not play a second one.
         if (!wasPaused && this.run.state.paused) {
           this.silentResume = true;
@@ -427,6 +436,8 @@ export class GameScene extends Phaser.Scene {
   private afterEvents(s: Readonly<GameState>, events: GameEvent[]): void {
     if (events.length > 0) void this.session.onEvents(s.difficulty, s, events);
     this.handle(s, events);
+    // The core recomputes an active hint after plugs / mop / dynamic events: redraw when it changed.
+    if (hintKeyOf(s.hint) !== this.hintKey) this.syncHint(s);
     this.refreshHud(s);
   }
 
@@ -663,7 +674,7 @@ export class GameScene extends Phaser.Scene {
   // ---- animations ---------------------------------------------------------
 
   private openDoorAnim(): void {
-    this.inputLockedUntil = this.time.now + DOOR_OPEN_MS;
+    this.inputLockedUntil = this.loopNow() + DOOR_OPEN_MS;
     this.setBoardVisible(true);
     motionTween(this, {
       targets: this.door,
@@ -717,7 +728,16 @@ export class GameScene extends Phaser.Scene {
   }
 
   private syncHint(s: Readonly<GameState>): void {
+    this.hintKey = hintKeyOf(s.hint);
     this.hintArrows.sync(s.hint, s.board, this.rects, this.hintBest, s.phase);
+  }
+
+  /**
+   * Game-loop time. Unlike `this.time.now` it keeps running while this scene is
+   * paused under the shop, so a lock set right after `scene.resume()` really lasts.
+   */
+  private loopNow(): number {
+    return this.game.loop.time;
   }
 
   /** Big icon of the power-up over the board, growing and fading out. */
