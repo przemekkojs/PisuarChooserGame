@@ -61,4 +61,13 @@ Tryby to teraz osobne zakresy: Łatwy 3–6 pisuarów (zwykli/śmierdziele, mokr
 - Sceny: `ShopScene` (ikona sklepu na górnym pasku w menu i w grze; w grze otwarcie pauzuje), `PowerUpBar` (pasek na dole w trakcie gry, każdy bonus raz na planszę); spodnie używane na podsumowaniu po wpadce (można dokupić na miejscu, +50%). Samouczek: slajd „Sklep i bonusy” (15 slajdów).
 - Dźwięki: ciche placeholdery, 12 pozycji w katalogu — właściciel je podmieni (`assets/ASSETS.md`).
 - Znane braki: płynność 60 FPS na urządzeniu przy 18 pisuarach NIE zmierzona; `ShopScene` bez testów jednostkowych.
-- Kolejność wdrażania: następny plan — prezenty (gifts).
+- Kolejność wdrażania: następny plan — prezenty (gifts) — zrobione, zob. niżej.
+
+## Prezenty (2026-12-12, gałąź `feat/gifts`) — 4 zadania gotowe
+- Spec: `docs/superpowers/specs/2026-12-10-gifts-design.md`.
+- Rdzeń (`packages/core/src/gifts.ts`): paczka co 10 rozwiązanych plansz w przebiegu (`GiftWon`, `giftsWon`, pominięte i zsikane się nie liczą; spodnie nie zerują licznika); `rollGift` (seedowany: 100/200/300/400/500 monet 35/25/15/8/4 %, bonus 13 % — bez spodni i pominięcia), `applyPrize`. `mysteryBox` w sklepie: 250 (w grze 375).
+- Zapis `storage` v4, klucz `pisuar-chooser-save-v4`, addytywny względem v3: `pendingGifts` (paczki wygrane lub kupione w grze, zapisywane od razu). `session.openGifts()` losuje i zalicza wszystkie naraz (jeden zapis), `session.buyMysteryBox()` — zakup w menu z natychmiastowym losowaniem.
+- Gra: `GiftCounter` (ikona paczki z „×N” obok paska bonusów, animacja wygranej). Menu: `GiftUnpackOverlay` przy wejściu do `StartScene`, gdy są paczki — otwierane po kolei (wieczko, monety liczone w górę albo ikona bonusu), strony po 12 (`giftUnpackLayout.ts`), „Razem: …”, OK zamyka; tapnięcie/Wstecz w trakcie skacze do podsumowania (nagrody już zaliczone przed animacją). Sklep: paczka niespodzianka jako 11. pozycja (sklep w dwóch rzędach po 6); w menu kupiona otwiera się od razu w tym samym oknie, w grze czeka do powrotu do menu.
+- Dźwięki: ciche placeholdery `gift_won`, `gift_open`, `gift_coins`, `gift_powerup` (`assets/ASSETS.md`).
+- Sprawdzone w przeglądarce (Vite): 14 paczek (2 strony), pominięcie tapnięciem, zakup w sklepie menu (saldo −250 + nagroda), odmowa przy braku monet, wyłączone animacje. NIE sprawdzone: telefon/dotyk, prawdziwe dźwięki.
+- Znany niezależny błąd testów: brak `music_menu.ogg` (test `assets`).
