@@ -56,7 +56,7 @@ Tryby to teraz osobne zakresy: Łatwy 3–6 pisuarów (zwykli/śmierdziele, mokr
 
 ## Sklep i bonusy (2026-12-12, gałąź `feat/shop-powerups`)
 - Ekonomia i katalog (`packages/core/src/economy.ts`): 9 bonusów (podpowiedź, pominięcie, spodnie, zamrożenie 3/5/10 s, zatyczki, mop, sprzątacz) + zestaw startowy; w trakcie gry ceny +50% (`IN_RUN_MARKUP`). `SCORING`: `rewardBest` 20, `penaltyPerCost` 6, `maxPenalty` 30.
-- Ceny (menu): podpowiedź 50, pominięcie 250, spodnie 500, zamrożenie 3 s 50 / 5 s 100 / 10 s 200 (kumulują się), zatyczki 200, mop 200, sprzątacz 300, zestaw startowy 700 (pominięcie + spodnie + zamrożenie 3 s + podpowiedź). `mysteryBox` (250) tylko wpisany do typów — sprzeda go plan prezentów.
+- Ceny (menu): podpowiedź 50, pominięcie 250, spodnie 500, zamrożenie 3 s 50 / 5 s 100 / 10 s 200 (kumulują się), zatyczki 200, mop 200, sprzątacz 300, zestaw startowy 700 (pominięcie + spodnie + zamrożenie 3 s + podpowiedź). `mysteryBox` (250, w biegu 375) — skrzynka-niespodzianka, otwierana od razu w sklepie z menu.
 - Ekwipunek (`inventory.ts`) i zapis `storage` v3, klucz `pisuar-chooser-save-v3`, addytywny względem v2 (stare dane zachowane). Komendy/zdarzenia `usePowerUp` / `buy`; zegar zamrożenia w rdzeniu.
 - Sceny: `ShopScene` (ikona sklepu na górnym pasku w menu i w grze; w grze otwarcie pauzuje), `PowerUpBar` (pasek na dole w trakcie gry, każdy bonus raz na planszę); spodnie używane na podsumowaniu po wpadce (można dokupić na miejscu, +50%). Samouczek: slajd „Sklep i bonusy” (15 slajdów).
 - Dźwięki: ciche placeholdery, 12 pozycji w katalogu — właściciel je podmieni (`assets/ASSETS.md`).
