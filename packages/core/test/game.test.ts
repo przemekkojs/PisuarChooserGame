@@ -13,7 +13,7 @@ import { emptyInventory } from '../src/inventory';
 import type { Inventory } from '../src/inventory';
 import { FREEZE_MS, POWER_UP_IDS, shopPrice } from '../src/economy';
 import type { PowerUpId } from '../src/economy';
-import { hintIndices, plugsWeights } from '../src/powerUps';
+import { hintIndices, mopBoard, plugsWeights } from '../src/powerUps';
 
 const NO_RECORDS: Record<Difficulty, number> = { easy: 0, medium: 0, hard: 0 };
 
@@ -919,6 +919,81 @@ describe('power-ups', () => {
     const g = findPlaying((x) => x.state.board.filter((s) => !s.occupant).length === 2, { mode: 'medium' });
     expect(g.dispatch({ type: 'usePowerUp', id: 'hint' })).toEqual([{ type: 'PowerUpUsed', id: 'hint' }]);
     expect(g.state.hint).toHaveLength(2);
+  });
+
+  describe('an active hint follows board and weight changes', () => {
+    const hasBest = (hint: readonly number[] | null, best: number[]): boolean => !!hint && hint.some((i) => best.includes(i));
+
+    it('hint then mop: the hint is recomputed and holds a best urinal of the mopped board', () => {
+      // A board where the old hint would hold no best urinal once the wet floors are gone.
+      const g = findPlaying(
+        (x) => !hasBest(hintIndices(x.state.board, 'medium'), bestIndices(mopBoard(x.state.board))),
+        { mode: 'medium' },
+      );
+      const stale = hintIndices(g.state.board, 'medium');
+      g.dispatch({ type: 'usePowerUp', id: 'hint' });
+      expect(g.state.hint).toEqual(stale);
+      g.dispatch({ type: 'usePowerUp', id: 'mop' });
+      expect(g.state.hint).toEqual(hintIndices(g.state.board, 'medium'));
+      expect(hasBest(g.state.hint, bestIndices(g.state.board))).toBe(true);
+    });
+
+    it('hint then plugs: the hint uses the plugs weights', () => {
+      const g = findPlaying(
+        (x) => !hasBest(hintIndices(x.state.board, 'medium'), bestIndices(x.state.board, plugsWeights())),
+        { mode: 'medium' },
+      );
+      g.dispatch({ type: 'usePowerUp', id: 'hint' });
+      g.dispatch({ type: 'usePowerUp', id: 'plugs' });
+      expect(g.state.hint).toEqual(hintIndices(g.state.board, 'medium', plugsWeights()));
+      expect(hasBest(g.state.hint, bestIndices(g.state.board, plugsWeights()))).toBe(true);
+    });
+
+    it('cleaner (plugs + mop) recomputes with both', () => {
+      const g = findPlaying(
+        (x) => !hasBest(hintIndices(x.state.board, 'medium'), bestIndices(mopBoard(x.state.board), plugsWeights())),
+        { mode: 'medium' },
+      );
+      g.dispatch({ type: 'usePowerUp', id: 'hint' });
+      g.dispatch({ type: 'usePowerUp', id: 'cleaner' });
+      expect(g.state.hint).toEqual(hintIndices(g.state.board, 'medium', plugsWeights()));
+    });
+
+    it('no hint used: mop / plugs leave state.hint null', () => {
+      const g = playing();
+      g.dispatch({ type: 'usePowerUp', id: 'mop' });
+      g.dispatch({ type: 'usePowerUp', id: 'plugs' });
+      expect(g.state.hint).toBeNull();
+    });
+
+    it('a dynamic event applied while hinted recomputes the hint (and one that changed it is found)', () => {
+      let changed = 0;
+      for (let seed = 1; seed <= 300 && changed === 0; seed++) {
+        const g = mk({ seed, inventory: stocked(1) });
+        g.dispatch({ type: 'startGame', difficulty: 'hard' });
+        for (let n = 0; n < 30 && changed === 0; n++) {
+          g.dispatch({ type: 'openDoor' });
+          if (g.state.pending.length > 0) {
+            g.dispatch({ type: 'usePowerUp', id: 'hint' });
+            for (let k = 0; k < 400 && g.state.phase === 'PLAYING'; k++) {
+              const before = g.state.hint;
+              const evs = g.dispatch({ type: 'tick', dtMs: 100 });
+              if (g.state.phase !== 'PLAYING') break;
+              if (evs.some((e) => e.type === 'Applied')) {
+                expect(g.state.hint).toEqual(hintIndices(g.state.board, 'hard'));
+                expect(hasBest(g.state.hint, bestIndices(g.state.board))).toBe(true);
+                if (JSON.stringify(before) !== JSON.stringify(g.state.hint)) changed++;
+              }
+              if (g.state.pending.length === 0) break;
+            }
+          }
+          if (g.state.phase !== 'PLAYING') break;
+          g.dispatch({ type: 'pickUrinal', index: bestIndex(g) });
+          g.dispatch({ type: 'nextLevel' });
+        }
+      }
+      expect(changed).toBeGreaterThan(0);
+    });
   });
 
   it('skip moves to the next board without score change', () => {

@@ -197,16 +197,27 @@ export function createGame(opts: GameOptions): Game {
         break;
       case 'plugs':
         s.plugs = true;
+        refreshHint();
         break;
       case 'mop':
         ev.push(...mop());
+        refreshHint();
         break;
       case 'cleaner':
         s.plugs = true;
         ev.push(...mop());
+        refreshHint();
         break;
     }
     return ev;
+  }
+
+  /**
+   * An active hint follows the board and the weights (plugs, mop, dynamic events),
+   * so at least one hinted urinal is always a best one.
+   */
+  function refreshHint(): void {
+    if (s.hint) s.hint = hintIndices(s.board, s.difficulty, weights());
   }
 
   /** Cleans wet floors and cancels planned mop events. */
@@ -304,6 +315,7 @@ export function createGame(opts: GameOptions): Game {
       const next = applyEvent(s.board, ev, rng, s.difficultyLevel + MODES[s.difficulty].levelOffset);
       if (next) {
         s.board = next;
+        refreshHint();
         out.push({ type: 'Applied', id: ev.id, kind: ev.kind, index: ev.index, board: copyBoard(next) });
       } else {
         out.push({ type: 'Cancelled', id: ev.id });
