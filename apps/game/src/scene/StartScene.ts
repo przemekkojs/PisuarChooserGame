@@ -102,9 +102,16 @@ export class StartScene extends Phaser.Scene {
     const n = this.session.getPendingGifts();
     if (n <= 0) return;
     this.gifts.show(t('gift.title', { n }), n);
-    void this.session.openGifts().then((prizes) => {
-      if (this.sys.isActive()) this.gifts.play(prizes);
-    });
+    // openGifts never rejects (the save queue swallows storage errors); should that ever
+    // break, close the overlay rather than leave the menu stuck behind closed boxes.
+    this.session.openGifts().then(
+      (prizes) => {
+        if (this.sys.isActive()) this.gifts.play(prizes);
+      },
+      () => {
+        if (this.sys.isActive()) this.gifts.dismiss();
+      },
+    );
   }
 
   /** Gear button drawn from shapes (a ring with teeth); opens the settings window. */

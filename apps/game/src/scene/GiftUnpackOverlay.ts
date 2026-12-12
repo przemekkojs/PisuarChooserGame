@@ -151,6 +151,11 @@ export class GiftUnpackOverlay {
     this.close();
   }
 
+  /** Closes without the OK sound (e.g. the prizes never arrived). */
+  dismiss(): void {
+    if (this.visible) this.close();
+  }
+
   // ---- sequence -------------------------------------------------------------
 
   private next(i: number): void {

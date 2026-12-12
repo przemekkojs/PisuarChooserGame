@@ -47,9 +47,10 @@ export interface Session {
   /**
    * Opens every pending box (core seeded roll), credits the prizes once and
    * saves once. Returns the prizes in order; [] when none are pending.
+   * Never rejects: a failed save is swallowed (the prizes are still credited in memory).
    */
   openGifts(): Promise<GiftPrize[]>;
-  /** Menu shop: pays the menu price and opens one box now; null when it cannot be afforded. */
+  /** Menu shop: pays the menu price and opens one box now; null when it cannot be afforded. Never rejects. */
   buyMysteryBox(): Promise<GiftPrize | null>;
 }
 

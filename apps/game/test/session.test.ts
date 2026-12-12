@@ -296,6 +296,20 @@ describe('session gifts', () => {
     expect(st.saves.length - before).toBe(1);
   });
 
+  it('openGifts and buyMysteryBox still resolve with the prizes when the save rejects', async () => {
+    const failing: Storage = {
+      load: async () => ({ ...ZERO, balance: 1000, pendingGifts: 3 }),
+      save: () => Promise.reject(new Error('disk full')),
+    };
+    const s = createSession({ storage: failing, platform: fakePlatform().platform, seed: () => 7 });
+    await s.init();
+    const rng = createRng(7);
+    const exp = [rollGift(rng), rollGift(rng), rollGift(rng)];
+    await expect(s.openGifts()).resolves.toEqual(exp);
+    expect(s.getPendingGifts()).toBe(0);
+    await expect(s.buyMysteryBox()).resolves.toEqual(rollGift(createRng(7)));
+  });
+
   it('openGifts with 0 pending returns [] and does not save', async () => {
     const { st, s } = mk({ ...ZERO });
     await s.init();

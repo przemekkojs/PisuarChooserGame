@@ -249,8 +249,14 @@ export class ShopScene extends Phaser.Scene {
   private async buyMysteryBox(v: BasketView, session: Session): Promise<void> {
     if (this.buyingBox) return;
     this.buyingBox = true;
-    const prize = await session.buyMysteryBox();
-    this.buyingBox = false;
+    let prize: Awaited<ReturnType<Session['buyMysteryBox']>> = null;
+    try {
+      prize = await session.buyMysteryBox();
+    } catch {
+      // never expected (the session's saves never reject); treated as no purchase
+    } finally {
+      this.buyingBox = false;
+    }
     if (this.closing || !this.sys.isActive()) return;
     if (!prize) {
       audio.playCue('shopDenied');
