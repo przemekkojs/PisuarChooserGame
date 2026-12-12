@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLanguage } from '../src/i18n';
-import { createGame, emptyInventory, type GameState } from '@pisuar/core';
-import { SUMMARY_HERO_RECT, SUMMARY_PUDDLE_RECT, summaryButtons, summaryInfo } from '../src/scene/summaryInfo';
+import { createGame, emptyInventory, shopPrice, type GameState } from '@pisuar/core';
+import { SUMMARY_HERO_RECT, SUMMARY_PUDDLE_RECT, pantsButtonInfo, summaryButtons, summaryInfo } from '../src/scene/summaryInfo';
 import { t } from '../src/i18n';
 import { GAME_HEIGHT, GAME_WIDTH } from '../src/constants';
 
@@ -71,5 +71,39 @@ describe('SUMMARY_PUDDLE_RECT', () => {
     expect(p.y + p.h / 2).toBeCloseTo(r.y + r.h, 6);
     expect(p.w).toBeCloseTo(r.w * 0.9, 6);
     expect(p.h).toBeCloseTo((p.w * 60) / 200, 6);
+  });
+});
+
+describe('pantsButtonInfo', () => {
+  const withInv = (s: GameState, inv: Partial<GameState['inventory']>): GameState => ({
+    ...s,
+    inventory: { ...s.inventory, ...inv },
+  });
+
+  it('without pants: "Kup spodnie (750)", buys first, enabled only on a peed SUMMARY when affordable', () => {
+    const p = shopPrice('pants', true);
+    expect(p).toBe(750);
+    const s = { ...base(), phase: 'SUMMARY' as const, balance: p };
+    expect(pantsButtonInfo(s)).toEqual({ label: 'Kup spodnie (750)', price: p, buyFirst: true, enabled: true });
+    expect(pantsButtonInfo({ ...s, balance: p - 1 }).enabled).toBe(false);
+    expect(pantsButtonInfo({ ...s, phase: 'PLAYING' }).enabled).toBe(false);
+    expect(pantsButtonInfo({ ...s, endedByPlayer: true }).enabled).toBe(false);
+  });
+
+  it('with pants owned: uses one, enabled without coins, label shows the count', () => {
+    const s = withInv({ ...base(), phase: 'SUMMARY', balance: 0 }, { pants: 2 });
+    expect(pantsButtonInfo(s)).toEqual({ label: 'Kontynuuj (×2)', price: 750, buyFirst: false, enabled: true });
+    expect(pantsButtonInfo({ ...s, endedByPlayer: true }).enabled).toBe(false);
+  });
+
+  it('English labels', () => {
+    setLanguage('en');
+    try {
+      const s = { ...base(), phase: 'SUMMARY' as const };
+      expect(pantsButtonInfo(s).label).toBe('Buy pants (750)');
+      expect(pantsButtonInfo(withInv(s, { pants: 3 })).label).toBe('Continue (×3)');
+    } finally {
+      setLanguage('pl');
+    }
   });
 });

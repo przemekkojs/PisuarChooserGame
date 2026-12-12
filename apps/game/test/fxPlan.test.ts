@@ -17,6 +17,14 @@ describe('fxPlan', () => {
     ]);
     expect(planEmitters([{ floor: 'clean', occupant: null }])).toEqual([]);
   });
+  it('nose plugs drop the smell (stink and flies), drips stay', () => {
+    const board: Board = [
+      { floor: 'wet', occupant: null },
+      { floor: 'pee', occupant: null },
+      { floor: 'clean', occupant: { kind: 'smelly' } },
+    ];
+    expect(planEmitters(board, { plugs: true })).toEqual([{ kind: 'drip', slot: 0 }]);
+  });
   it('drifts stink to neighbours', () => {
     expect(stinkDrift(0, 1, 0.9)).toEqual({ toSlot: null, dx: 0 });
     const a = stinkDrift(0, 3, 0.1);

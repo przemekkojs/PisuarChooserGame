@@ -51,19 +51,11 @@ export function drawItemIcon(g: Phaser.GameObjects.Graphics, id: ShopItemId, cx:
     case 'freeze1':
     case 'freeze2':
     case 'freeze3': {
-      // Ice-blue snowflake, one to three dots under it for the level.
-      g.lineStyle(lw * 2.2, OUT, 1);
-      snowflake(g, cx, cy - 8 * s, 34 * s);
-      g.lineStyle(lw * 1.1, 0x9fe3ff, 1);
-      snowflake(g, cx, cy - 8 * s, 34 * s);
+      // One, two or three ice-blue hourglasses (Zamrożenie I / II / III).
       const n = id === 'freeze1' ? 1 : id === 'freeze2' ? 2 : 3;
-      g.fillStyle(0x9fe3ff, 1);
-      g.lineStyle(lw * 0.6, OUT, 1);
-      for (let i = 0; i < n; i++) {
-        const x = cx + (i - (n - 1) / 2) * 18 * s;
-        g.fillCircle(x, cy + 40 * s, 6 * s);
-        g.strokeCircle(x, cy + 40 * s, 6 * s);
-      }
+      const k = n === 1 ? 1 : n === 2 ? 0.72 : 0.56;
+      const pitch = n === 2 ? 46 : 34;
+      for (let i = 0; i < n; i++) hourglass(g, cx + (i - (n - 1) / 2) * pitch * s, cy, s * k);
       break;
     }
     case 'plugs':
@@ -96,10 +88,25 @@ export function drawItemIcon(g: Phaser.GameObjects.Graphics, id: ShopItemId, cx:
   }
 }
 
-function snowflake(g: Phaser.GameObjects.Graphics, cx: number, cy: number, r: number): void {
-  for (let i = 0; i < 3; i++) {
-    const a = (i * Math.PI) / 3;
-    g.lineBetween(cx - Math.cos(a) * r, cy - Math.sin(a) * r, cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+/** Hourglass ~56×92 px at s = 1: wooden caps, glass, ice-blue sand. */
+function hourglass(g: Phaser.GameObjects.Graphics, cx: number, cy: number, s: number): void {
+  const lw = Math.max(2, 5 * s);
+  g.lineStyle(lw, OUT, 1);
+  const top = [{ x: cx - 22 * s, y: cy - 38 * s }, { x: cx + 22 * s, y: cy - 38 * s }, { x: cx, y: cy }];
+  const bot = [{ x: cx, y: cy }, { x: cx + 22 * s, y: cy + 38 * s }, { x: cx - 22 * s, y: cy + 38 * s }];
+  g.fillStyle(0xe8f7ff, 1);
+  g.fillPoints(top, true);
+  g.fillPoints(bot, true);
+  // Sand: a little left on top, a heap below.
+  g.fillStyle(0x4fc3f7, 1);
+  g.fillTriangle(cx - 9 * s, cy - 14 * s, cx + 9 * s, cy - 14 * s, cx, cy);
+  g.fillTriangle(cx, cy + 16 * s, cx + 18 * s, cy + 34 * s, cx - 18 * s, cy + 34 * s);
+  g.strokePoints(top, true);
+  g.strokePoints(bot, true);
+  g.fillStyle(0x8a5a2b, 1);
+  for (const y of [-46, 38]) {
+    g.fillRect(cx - 28 * s, cy + y * s, 56 * s, 8 * s);
+    g.strokeRect(cx - 28 * s, cy + y * s, 56 * s, 8 * s);
   }
 }
 

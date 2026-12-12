@@ -6,8 +6,7 @@ import { motionTween } from './motion';
 import { t } from '../i18n';
 import type { GameState } from '@pisuar/core';
 import { contains, type Rect } from './layout';
-import { continueInfo } from './perkInfo';
-import { SUMMARY_HERO_RECT, SUMMARY_PUDDLE_RECT, SUMMARY_STATS_X, summaryButtons, summaryInfo } from './summaryInfo';
+import { SUMMARY_HERO_RECT, SUMMARY_PUDDLE_RECT, SUMMARY_STATS_X, pantsButtonInfo, summaryButtons, summaryInfo } from './summaryInfo';
 import type { SummaryLook } from './summaryInfo';
 import { makeText, PALETTE } from './placeholders';
 
@@ -170,7 +169,7 @@ export class SummaryOverlay {
 
   /** Texts and the Kontynuuj state from a state snapshot. */
   refresh(s: Readonly<GameState>): void {
-    const info = continueInfo(s);
+    const info = pantsButtonInfo(s);
     const sum = summaryInfo(s);
     this.titleText.setText(sum.title).setColor(sum.wet ? PALETTE.textBad : PALETTE.text);
     this.continueEnabled = info.enabled;

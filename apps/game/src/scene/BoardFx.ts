@@ -38,12 +38,13 @@ export class BoardFx {
     return e;
   }
 
-  setBoard(board: Board, rects: Rect[]): void {
+  /** `plugs`: nose plugs are active, the smell FX (stink, flies) are left out for this board. */
+  setBoard(board: Board, rects: Rect[], opts: { plugs?: boolean } = {}): void {
     this.clear();
     if (getSettings().animationsDisabled) return;
     const pitch = rects.length > 1 ? rects[1]!.x - rects[0]!.x : (rects[0]?.w ?? 0);
     const fliesPerSlot = new Map<number, number>();
-    for (const em of planEmitters(board)) {
+    for (const em of planEmitters(board, opts)) {
       const r = rects[em.slot];
       if (!r) continue;
       if (em.kind === 'flies') {

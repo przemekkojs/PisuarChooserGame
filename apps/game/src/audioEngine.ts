@@ -2,7 +2,10 @@ import { clampVolume, pickVariant, stepFade } from './audioMath';
 import type { HeartState } from './heart';
 import { CUE_KEYS, LOOP_KEYS, SOUNDS, THEME_KEY, type Channel, type Cue, type Theme } from './soundCatalog';
 
-/** Fade times (ms). Nothing is ever cut: every stop is one of these fades. */
+/**
+ * Fade times (ms). Nothing is ever cut: every stop is one of these fades. The one
+ * exception is `cutMusic` (freeze power-up), a deliberate instant silence.
+ */
 export const STOP_MS = 120;
 export const IN_MS = 60;
 export const CUE_IN_MS = 15;
@@ -11,6 +14,8 @@ export const THEME_LOOP_XFADE_MS = 1000;
 export const HEART_XFADE_MS = 300;
 export const HEART_LOOP_XFADE_MS = 150;
 export const PAUSE_MS = 250;
+/** Music fade-in after a freeze (`restoreMusic`). */
+export const MUSIC_RETURN_MS = 600;
 /** Oldest one-shots fade out beyond this many (keeps the voice count low). */
 const MAX_CUES = 4;
 
@@ -54,6 +59,9 @@ export class AudioEngine {
   private heart: HeartState = 'none';
   private paused = false;
   private pauseFade = 1;
+  private musicCut = false;
+  /** Multiplier on the music (theme) voices: 0 right after `cutMusic`, back to 1 over MUSIC_RETURN_MS. */
+  private cutFade = 1;
   private musicVol = 70;
   private sfxVol = 70;
   private lastVariant = new Map<Cue, string>();
@@ -117,6 +125,18 @@ export class AudioEngine {
     this.paused = paused;
   }
 
+  /** Silences the music at once (no fade); the theme keeps playing underneath. */
+  cutMusic(): void {
+    this.musicCut = true;
+    this.cutFade = 0;
+    this.apply();
+  }
+
+  /** Brings the music back after `cutMusic`, fading in over MUSIC_RETURN_MS. */
+  restoreMusic(): void {
+    this.musicCut = false;
+  }
+
   dispose(): void {
     this.theme = null;
     this.heart = 'none';
@@ -130,6 +150,7 @@ export class AudioEngine {
 
   tick(dtMs: number): void {
     this.pauseFade = stepFade(this.pauseFade, this.paused ? 0 : 1, dtMs, PAUSE_MS);
+    this.cutFade = stepFade(this.cutFade, this.musicCut ? 0 : 1, dtMs, MUSIC_RETURN_MS);
     const dtSec = dtMs / 1000;
     for (let i = this.voices.length - 1; i >= 0; i--) {
       const v = this.voices[i]!;
@@ -192,7 +213,7 @@ export class AudioEngine {
   }
 
   private applyVoice(v: Voice): void {
-    const duck = v.group === 'cue' ? 1 : this.pauseFade;
+    const duck = v.group === 'cue' ? 1 : v.group === 'theme' ? this.pauseFade * this.cutFade : this.pauseFade;
     const vol = this.gain(v.channel) * duck * v.fade;
     if (vol === v.lastVolume) return;
     v.lastVolume = vol;

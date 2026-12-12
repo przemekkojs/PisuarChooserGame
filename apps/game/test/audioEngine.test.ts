@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AudioEngine, STOP_MS, THEME_XFADE_MS, PAUSE_MS, type HostVoice, type SoundHost } from '../src/audioEngine';
+import { AudioEngine, MUSIC_RETURN_MS, STOP_MS, THEME_XFADE_MS, PAUSE_MS, type HostVoice, type SoundHost } from '../src/audioEngine';
 
 interface FakeVoice extends HostVoice {
   key: string;
@@ -197,5 +197,43 @@ describe('pause and heart', () => {
     expect(f.live().length).toBeGreaterThan(0);
     run(e, 300);
     expect(f.live()).toHaveLength(0);
+  });
+});
+
+describe('freeze music cut', () => {
+  it('cuts the music at once (no fade), leaves cues alone, and fades back in over MUSIC_RETURN_MS', () => {
+    expect(MUSIC_RETURN_MS).toBe(600);
+    const f = fakeHost();
+    const e = new AudioEngine(f.host);
+    e.setTheme('game');
+    run(e, 200);
+    const music = f.voices[0]!;
+    expect(music.volume).toBeCloseTo(0.7);
+    e.cutMusic();
+    expect(music.volume).toBe(0);
+    expect(music.stopped).toBe(false);
+    e.playCue('pop');
+    run(e, 100);
+    expect(music.volume).toBe(0);
+    expect(f.voices[1]!.volume).toBeGreaterThan(0);
+    e.restoreMusic();
+    run(e, MUSIC_RETURN_MS / 2);
+    expect(music.volume).toBeGreaterThan(0.2);
+    expect(music.volume).toBeLessThan(0.5);
+    run(e, MUSIC_RETURN_MS / 2 + 20);
+    expect(music.volume).toBeCloseTo(0.7);
+  });
+
+  it('a theme started while cut stays silent until restored; restore without a cut is harmless', () => {
+    const f = fakeHost();
+    const e = new AudioEngine(f.host);
+    e.restoreMusic();
+    e.cutMusic();
+    e.setTheme('menu');
+    run(e, 300);
+    expect(f.voices[0]!.volume).toBe(0);
+    e.restoreMusic();
+    run(e, MUSIC_RETURN_MS + 40);
+    expect(f.voices[0]!.volume).toBeCloseTo(0.7);
   });
 });

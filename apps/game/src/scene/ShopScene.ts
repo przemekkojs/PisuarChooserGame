@@ -201,7 +201,6 @@ export class ShopScene extends Phaser.Scene {
     }
     if (this.time.now < this.lockedUntil) return;
     if (contains(SHOP_BACK_RECT, x, y)) {
-      audio.playCue('pop');
       this.close();
       return;
     }
@@ -261,9 +260,11 @@ export class ShopScene extends Phaser.Scene {
     this.popup.setVisible(false);
   }
 
+  /** Back arrow or system "Wstecz": one pop here (the run resumes silently after an in-run shop). */
   private close(): void {
     if (this.closing) return;
     this.closing = true;
+    audio.playCue('pop');
     const d = this.data_;
     if (d.inRun) {
       this.scene.stop();
