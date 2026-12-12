@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buyItem, createGame, emptyInventory, type Difficulty, type PowerUpId, type GameEvent, type GameState } from '@pisuar/core';
+import { applyPrize, buyItem, createGame, createRng, rollGift, emptyInventory, type Difficulty, type PowerUpId, type GameEvent, type GameState } from '@pisuar/core';
 import { createSession } from '../src/session';
 import type { Saved, Storage } from '../src/storage';
 import type { PlatformServices } from '../src/ports';
 
-const ZERO: Saved = { balance: 0, records: { easy: 0, medium: 0, hard: 0 }, inventory: emptyInventory() };
+const ZERO: Saved = { balance: 0, records: { easy: 0, medium: 0, hard: 0 }, inventory: emptyInventory(), pendingGifts: 0 };
 
 function fakeStorage(initial: Saved = ZERO, delays: number[] = []) {
   let stored: Saved = structuredClone(initial);
@@ -238,5 +238,89 @@ describe('session inventory', () => {
     expect(st.saves).toHaveLength(0);
     expect(s.getInventory().mop).toBe(1);
     expect(s.getBalance()).toBe(0);
+  });
+});
+
+describe('session gifts', () => {
+  const mk = (saved: Saved, seed = 7) => {
+    const st = fakeStorage(saved);
+    const s = createSession({ storage: st.storage, platform: fakePlatform().platform, seed: () => seed });
+    return { st, s };
+  };
+  const won = { type: 'GiftWon', total: 1 } as GameEvent;
+
+  it('GiftWon increments pending and saves immediately', async () => {
+    const { st, s } = mk({ ...ZERO });
+    await s.init();
+    await s.onEvents('easy', stateWith(0), [won]);
+    expect(s.getPendingGifts()).toBe(1);
+    expect(st.stored.pendingGifts).toBe(1);
+    await s.onEvents('easy', stateWith(0), [won]);
+    expect(st.stored.pendingGifts).toBe(2);
+  });
+
+  it('in-run mystery box purchase adds a pending box', async () => {
+    const { st, s } = mk({ ...ZERO, balance: 500 });
+    await s.init();
+    await s.onEvents('easy', stateWith(250), [{ type: 'Bought', id: 'mysteryBox', price: 375 } as GameEvent]);
+    expect(st.stored.pendingGifts).toBe(1);
+    expect(st.stored.balance).toBe(250);
+  });
+
+  it('kill before open: reload keeps pending boxes', async () => {
+    const a = mk({ ...ZERO });
+    await a.s.init();
+    await a.s.onEvents('easy', stateWith(0), [won]);
+    const b = mk(a.st.stored);
+    await b.s.init();
+    expect(b.s.getPendingGifts()).toBe(1);
+  });
+
+  it('openGifts rolls with the core seeded roll, credits once, saves once', async () => {
+    const { st, s } = mk({ ...ZERO, balance: 10, pendingGifts: 2 }, 7);
+    await s.init();
+    const rng = createRng(7);
+    const exp = [rollGift(rng), rollGift(rng)];
+    let inv = emptyInventory();
+    let bal = 10;
+    for (const p of exp) ({ inventory: inv, balance: bal } = applyPrize(inv, bal, p));
+    const before = st.saves.length;
+    const got = await s.openGifts();
+    expect(got).toEqual(exp);
+    expect(s.getPendingGifts()).toBe(0);
+    expect(s.getBalance()).toBe(bal);
+    expect(s.getInventory()).toEqual(inv);
+    expect(st.saves.length - before).toBe(1);
+    expect(st.stored).toEqual({ ...ZERO, balance: bal, inventory: inv, pendingGifts: 0 });
+    expect(await s.openGifts()).toEqual([]);
+    expect(st.saves.length - before).toBe(1);
+  });
+
+  it('openGifts with 0 pending returns [] and does not save', async () => {
+    const { st, s } = mk({ ...ZERO });
+    await s.init();
+    expect(await s.openGifts()).toEqual([]);
+    expect(st.saves).toHaveLength(0);
+  });
+
+  it('buyMysteryBox charges the menu price, rolls, applies, saves', async () => {
+    const { st, s } = mk({ ...ZERO, balance: 1000 }, 3);
+    await s.init();
+    const prize = rollGift(createRng(3));
+    const exp = applyPrize(emptyInventory(), 750, prize);
+    expect(await s.buyMysteryBox()).toEqual(prize);
+    expect(s.getBalance()).toBe(exp.balance);
+    expect(s.getInventory()).toEqual(exp.inventory);
+    expect(st.stored.balance).toBe(exp.balance);
+    expect(st.stored.pendingGifts).toBe(0);
+  });
+
+  it('buyMysteryBox without coins returns null, no charge, no box, no save', async () => {
+    const { st, s } = mk({ ...ZERO, balance: 249 });
+    await s.init();
+    expect(await s.buyMysteryBox()).toBeNull();
+    expect(s.getBalance()).toBe(249);
+    expect(s.getPendingGifts()).toBe(0);
+    expect(st.saves).toHaveLength(0);
   });
 });

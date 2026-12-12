@@ -1,13 +1,17 @@
 import {
+  applyPrize,
   buyItem,
   createGame,
+  createRng,
   emptyInventory,
   type Difficulty,
   type Game,
   type GameEvent,
   type GameState,
+  type GiftPrize,
   type Inventory,
   type ShopItemId,
+  rollGift,
 } from '@pisuar/core';
 import type { Saved, Storage } from './storage';
 import type { PlatformServices } from './ports';
@@ -38,6 +42,15 @@ export interface Session {
    * and inventory are saved before the promise settles. Never rejects.
    */
   buy(id: ShopItemId): Promise<BuyResult>;
+  /** Saved mystery boxes not yet opened. */
+  getPendingGifts(): number;
+  /**
+   * Opens every pending box (core seeded roll), credits the prizes once and
+   * saves once. Returns the prizes in order; [] when none are pending.
+   */
+  openGifts(): Promise<GiftPrize[]>;
+  /** Menu shop: pays the menu price and opens one box now; null when it cannot be afforded. */
+  buyMysteryBox(): Promise<GiftPrize | null>;
 }
 
 export type BuyResult = ReturnType<typeof buyItem>;
@@ -62,6 +75,7 @@ export function createSession(deps: SessionDeps): Session {
     balance: 0,
     records: { easy: 0, medium: 0, hard: 0 },
     inventory: emptyInventory(),
+    pendingGifts: 0,
   };
   /** Tail of the write queue: saves run one at a time, in call order. */
   let queue: Promise<void> = Promise.resolve();
@@ -70,6 +84,7 @@ export function createSession(deps: SessionDeps): Session {
     balance: saved.balance,
     records: { ...saved.records },
     inventory: { ...saved.inventory },
+    pendingGifts: saved.pendingGifts,
   });
 
   function enqueueSave(): Promise<void> {
@@ -111,6 +126,10 @@ export function createSession(deps: SessionDeps): Session {
       let recordLevel: number | null = null;
       for (const ev of events) {
         if (SAVE_EVENTS.has(ev.type)) dirty = true;
+        if (ev.type === 'GiftWon' || (ev.type === 'Bought' && ev.id === 'mysteryBox')) {
+          saved.pendingGifts += 1;
+          dirty = true;
+        }
         if (ev.type === 'NewRecord' && ev.level > saved.records[d]) {
           saved.records[d] = ev.level;
           recordLevel = ev.level;
@@ -136,6 +155,36 @@ export function createSession(deps: SessionDeps): Session {
       saved.inventory = { ...r.inventory };
       await enqueueSave();
       return r;
+    },
+
+    getPendingGifts: () => saved.pendingGifts,
+
+    async openGifts() {
+      if (saved.pendingGifts <= 0) return [];
+      const rng = createRng(deps.seed());
+      const prizes: GiftPrize[] = [];
+      let { inventory, balance } = saved;
+      for (let i = 0; i < saved.pendingGifts; i++) {
+        const p = rollGift(rng);
+        prizes.push(p);
+        ({ inventory, balance } = applyPrize(inventory, balance, p));
+      }
+      saved.inventory = inventory;
+      saved.balance = balance;
+      saved.pendingGifts = 0;
+      await enqueueSave();
+      return prizes;
+    },
+
+    async buyMysteryBox() {
+      const r = buyItem(saved.inventory, saved.balance, 'mysteryBox', false);
+      if (!r.ok) return null;
+      const prize = rollGift(createRng(deps.seed()));
+      const applied = applyPrize(r.inventory, r.balance, prize);
+      saved.balance = applied.balance;
+      saved.inventory = applied.inventory;
+      await enqueueSave();
+      return prize;
     },
   };
 }
