@@ -25,4 +25,10 @@ describe('barIconState', () => {
     expect(barIconState(inv, ['freeze1'], 'freeze2')).toBe('ready');
     expect(barIconState(inv, ['freeze1'], 'freeze3')).toBe('none');
   });
+
+  it('pants are drawn as none in the bar: only the peed summary uses them, never a bar tap', () => {
+    const inv = { ...emptyInventory(), pants: 2 };
+    expect(barIconState(inv, [], 'pants')).toBe('none');
+    expect(barIconState(inv, ['pants'], 'pants')).toBe('none');
+  });
 });

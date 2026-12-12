@@ -315,10 +315,12 @@ export class GameScene extends Phaser.Scene {
     }
     // The rest of the top bar is not a play area.
     if (insideBar(y)) return;
-    // Bar taps always go to the core: its answer (used / unavailable) picks the sound.
+    // Bar taps go to the core while the board is played: its answer (used / none) picks the sound.
+    // In LEVEL_RESULT they are ignored (the result-skip tap above already had its turn); the core
+    // would answer 'phase' there, which does not match the icon the player sees.
     const pu = this.bar.hit(x, y);
     if (pu) {
-      this.dispatch({ type: 'usePowerUp', id: pu });
+      if (s.phase === 'PLAYING') this.dispatch({ type: 'usePowerUp', id: pu });
       return;
     }
     if (s.phase === 'DOOR_CLOSED') {
