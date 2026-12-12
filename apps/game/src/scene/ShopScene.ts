@@ -8,6 +8,7 @@ import { onBackButton } from '../lifecycle';
 import type { StringKey } from '../strings';
 import { BUTTON_CONFIRM, drawStyledButton, overlayBackground } from './buttonStyle';
 import { coinRain } from './CoinRain';
+import { GiftUnpackOverlay } from './GiftUnpackOverlay';
 import { drawItemIcon } from './itemIcons';
 import { contains, type Rect } from './layout';
 import { motionTween } from './motion';
@@ -41,6 +42,7 @@ export type ShopSceneData =
 const OPEN_LOCK_MS = 300;
 const BASKET_TINT = 0xeef2f5;
 const BUNDLE_TINT = 0xf5d28a;
+const GIFT_TINT = 0xdcc6ec;
 const PRICE_FONT = 52;
 const BADGE_R = 30;
 const POPUP_DEPTH = 200;
@@ -75,8 +77,11 @@ export class ShopScene extends Phaser.Scene {
   private popup!: Phaser.GameObjects.Container;
   private popupTitle!: Phaser.GameObjects.Text;
   private popupBody!: Phaser.GameObjects.Text;
+  private gifts!: GiftUnpackOverlay;
   private lockedUntil = 0;
   private closing = false;
+  /** A menu mystery-box purchase is being saved; further taps on baskets wait. */
+  private buyingBox = false;
 
   constructor() {
     super('ShopScene');
@@ -87,6 +92,7 @@ export class ShopScene extends Phaser.Scene {
     this.port = data.inRun ? data.port : sessionPort(data.session);
     this.views = [];
     this.closing = false;
+    this.buyingBox = false;
   }
 
   create(): void {
@@ -103,11 +109,15 @@ export class ShopScene extends Phaser.Scene {
     const inv = this.port.inventory();
     SHOP.forEach((item, i) => this.views.push(this.drawBasket(item.id, baskets[i]!, help[i]!, inRun, inv)));
     this.buildPopup(width);
+    this.gifts = new GiftUnpackOverlay(this, () => {
+      this.lockedUntil = this.time.now + OPEN_LOCK_MS;
+    });
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => void this.onTap(p.x, p.y));
     const offBack = onBackButton(() => {
       if (backAction('shop', false) !== 'closeShop') return;
-      if (this.popup.visible) this.hidePopup();
+      if (this.gifts.visible) this.gifts.back();
+      else if (this.popup.visible) this.hidePopup();
       else this.close();
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => offBack());
@@ -128,10 +138,10 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private drawBasket(id: ShopItemId, r: Rect, help: Rect, inRun: boolean, inv: Inventory): BasketView {
-    const bundle = id === 'starter';
+    const tint = id === 'starter' ? BUNDLE_TINT : id === 'mysteryBox' ? GIFT_TINT : BASKET_TINT;
     const urinal: Rect = { x: r.x, y: r.y, w: r.w, h: r.h * 0.78 };
-    if (hasTexture(this, 'urinal')) containImage(this, 'urinal', urinal).setTint(bundle ? BUNDLE_TINT : BASKET_TINT);
-    else outlinedRect(this.add.graphics(), { x: r.x + r.w * 0.2, y: r.y + 20, w: r.w * 0.6, h: urinal.h - 20 }, bundle ? BUNDLE_TINT : BASKET_TINT, 40);
+    if (hasTexture(this, 'urinal')) containImage(this, 'urinal', urinal).setTint(tint);
+    else outlinedRect(this.add.graphics(), { x: r.x + r.w * 0.2, y: r.y + 20, w: r.w * 0.6, h: urinal.h - 20 }, tint, 40);
     // The power-up lies in the bowl (the urinal art's bowl is around 55 % of its height).
     const icon = this.add.graphics();
     drawItemIcon(icon, id, r.x + r.w / 2, urinal.y + urinal.h * 0.56, Math.min(r.w * 0.42, urinal.h * 0.3));
@@ -191,6 +201,7 @@ export class ShopScene extends Phaser.Scene {
 
   private async onTap(x: number, y: number): Promise<void> {
     if (this.closing) return;
+    if (this.gifts.pointerDown(x, y)) return;
     if (this.popup.visible) {
       // Modal: only OK closes it.
       if (contains(POPUP_OK_RECT, x, y)) {
@@ -215,6 +226,14 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private async buy(v: BasketView): Promise<void> {
+    const d = this.data_;
+    // Menu mystery box: paid and opened here, never left pending. In a run it goes
+    // through the game's own purchase (the box waits for the next menu entry).
+    if (v.id === 'mysteryBox' && !d.inRun) {
+      await this.buyMysteryBox(v, d.session);
+      return;
+    }
+    if (this.buyingBox) return;
     const r = await this.port.buy(v.id);
     if (this.closing || !this.sys.isActive()) return;
     if (r.ok) {
@@ -225,6 +244,23 @@ export class ShopScene extends Phaser.Scene {
       audio.playCue('shopDenied');
       this.shakePrice(v);
     }
+  }
+
+  private async buyMysteryBox(v: BasketView, session: Session): Promise<void> {
+    if (this.buyingBox) return;
+    this.buyingBox = true;
+    const prize = await session.buyMysteryBox();
+    this.buyingBox = false;
+    if (this.closing || !this.sys.isActive()) return;
+    if (!prize) {
+      audio.playCue('shopDenied');
+      this.shakePrice(v);
+      return;
+    }
+    audio.playCue('shopBought');
+    this.refresh();
+    this.gifts.show(t('item.mysteryBox.name'), 1);
+    this.gifts.play([prize]);
   }
 
   private refresh(): void {
