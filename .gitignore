@@ -8,3 +8,4 @@ apps/game/android/app/build
 *.ogg
 *.m4a
 *.mp3
+keystore.properties
