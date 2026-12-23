@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace "com.pisuar.chooser"
+    namespace "io.github.przemekkojs.pisuarchooser"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.pisuar.chooser"
+        applicationId "io.github.przemekkojs.pisuarchooser"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

@@ -1,4 +1,4 @@
-package com.pisuar.chooser;
+package io.github.przemekkojs.pisuarchooser;
 
 import com.getcapacitor.BridgeActivity;
 
