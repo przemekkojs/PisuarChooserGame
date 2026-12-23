@@ -86,7 +86,11 @@ export class CharacterRig {
     }
   }
 
-  startIdle(phaseMs: number, facing: Facing = 0): void {
+  private facing: Facing = 0;
+
+  /** Omitted `facing` keeps the last one, so a restart after a reaction keeps a buddy's lean. */
+  startIdle(phaseMs: number, facing: Facing = this.facing): void {
+    this.facing = facing;
     this.killTweens();
     this.resetLayout();
     const spec = idleSpec(this.kind);

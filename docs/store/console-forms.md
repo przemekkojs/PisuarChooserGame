@@ -6,7 +6,7 @@
 - **Bezpieczeństwo danych:** aplikacja nie zbiera i nie udostępnia żadnych danych użytkownika.
 - **Dostęp do aplikacji:** wszystko dostępne bez logowania.
 - **Grupa docelowa:** od 13 lat (zaznacz 13–15, 16–17 i 18+). Aplikacja nie jest kierowana do dzieci.
-- **Ankieta treści (IARC):** odpowiadaj zgodnie z prawdą: humor toaletowy / niesmaczny tak; przemoc, seks, narkotyki, hazard za prawdziwe pieniądze nie. Skrzynka z losową zawartością kupowana jest wyłącznie za monety zdobyte w grze.
+- **Ankieta treści (IARC):** odpowiadaj zgodnie z prawdą: humor toaletowy / niesmaczny: tak. Przemoc: zaznacz łagodną, kreskówkową i bez krwi tam, gdzie formularz o to pyta (po wybraniu zajętego pisuaru dwie postacie szamoczą się w chmurze kurzu). Seks, narkotyki, hazard za prawdziwe pieniądze: nie. Skrzynka z losową zawartością kupowana jest wyłącznie za monety zdobyte w grze.
 - **Aplikacja rządowa, finansowa, zdrowotna, informacyjna:** nie.
 
 ## Pliki graficzne

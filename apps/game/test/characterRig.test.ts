@@ -174,4 +174,14 @@ describe('CharacterRig', () => {
     new CharacterRig(scene, 'plain').destroy();
     expect(container.destroyed).toBe(true);
   });
+
+  it('keeps the buddy lean when idle restarts without a facing (after a brawl)', () => {
+    const { scene, images, tweens } = fakeScene();
+    const rig = new CharacterRig(scene, 'buddyA');
+    rig.startIdle(0, -1);
+    rig.stop();
+    tweens.length = 0;
+    rig.startIdle(0);
+    expect(tweens.some((t) => t.config.targets === images[1] && t.config.angle === -14)).toBe(true);
+  });
 });

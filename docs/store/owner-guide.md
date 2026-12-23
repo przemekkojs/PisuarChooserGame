@@ -35,6 +35,15 @@ npm run aab -w @pisuar/game
 
 Wynik: `apps/game/android/app/build/outputs/bundle/release/app-release.aab`.
 
+### Sprawdź wersję release na telefonie (przed wgraniem)
+Wydanie jest zmniejszane przez R8, więc może psuć się tam, gdzie debug działa. Po `npm run aab`:
+
+```powershell
+cd apps/game/android; .\gradlew.bat assembleRelease
+```
+
+Odinstaluj wersję debug (inny podpis; zapis zniknie) i zainstaluj `apps/game/android/app/build/outputs/apk/release/app-release.apk`. Sprawdź: zapis postępów po ponownym uruchomieniu, przycisk „wstecz”, pauzę po zminimalizowaniu, dźwięk i pełny ekran (także przy nawigacji gestami i trzema przyciskami).
+
 Jeśli Gradle zgłosi `PKIX path building failed`, coś na komputerze (zwykle antywirus) przechwytuje HTTPS. Ustaw wtedy zaufanie do certyfikatów Windows albo wyłącz skanowanie HTTPS w tym programie świadomie.
 
 ## 5. Konsola

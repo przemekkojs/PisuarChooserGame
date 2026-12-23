@@ -61,7 +61,7 @@ export class RigLayer {
     const rig = this.acquire(kind);
     rig.place(standRect(rect));
     rig.setVisible(true);
-    rig.startIdle(idlePhase(index, Math.random()));
+    rig.startIdle(idlePhase(index, Math.random()), 0);
     this.live.set(index, rig);
   }
 

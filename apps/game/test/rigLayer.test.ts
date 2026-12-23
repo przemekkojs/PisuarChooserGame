@@ -117,4 +117,11 @@ describe('RigLayer', () => {
     layer.setSlot(1, 'plain', rects(3)[1]!);
     expect(makeRig).toHaveBeenCalledTimes(1);
   });
+
+  it('does not carry a buddy lean over to a single-slot arrival on a pooled rig', () => {
+    const { layer, made } = setup();
+    layer.sync(board('buddyA', 'gap', 'buddyB'), rects(3));
+    layer.setSlot(0, 'buddyA', rects(3)[0]!);
+    expect(made[0]!.startIdle.mock.calls.at(-1)![1]).toBe(0);
+  });
 });
