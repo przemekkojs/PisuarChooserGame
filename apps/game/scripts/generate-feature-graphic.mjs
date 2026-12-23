@@ -1,5 +1,5 @@
 // Renders the Play Store feature graphic (1024x500) from game art.
-// Usage: node scripts/generate-feature-graphic.mjs   (needs Edge or Chrome)
+// Usage: node scripts/generate-feature-graphic.mjs   (needs Edge or Chrome, and Python with Pillow)
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';

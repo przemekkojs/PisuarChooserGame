@@ -19,7 +19,7 @@ describe('heroReaction', () => {
 });
 
 describe('occupiedReaction', () => {
-  it('stares at the gap between father and son', () => expect(occupiedReaction('gap')).toBe('stare'));
+  it('stares at the gap between two buddies', () => expect(occupiedReaction('gap')).toBe('stare'));
   it('brawls over an urinal with anyone or anything else', () => {
     for (const k of ['plain', 'smelly', 'buddyA', 'buddyB', 'shy', 'splasher', 'outOfOrder'] as const) {
       expect(occupiedReaction(k)).toBe('brawl');

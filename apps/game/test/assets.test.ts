@@ -51,7 +51,7 @@ describe('asset manifest', () => {
       const text = readFileSync(resolve(publicDir, path), 'utf8');
       const vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(text);
       expect(vb).not.toBeNull();
-      // Child parts are scaled 0.55, so sizes may be fractional (60.5) with float noise from RIGS.
+      // Rig sizes may carry float noise from scaling.
       expect(IMAGE_SIZES[key]).toBeDefined();
       expect(IMAGE_SIZES[key]!.w).toBeCloseTo(Number(vb![1]), 6);
       expect(IMAGE_SIZES[key]!.h).toBeCloseTo(Number(vb![2]), 6);

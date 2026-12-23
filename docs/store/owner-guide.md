@@ -14,6 +14,8 @@ https://play.google.com/console/signup — 25 USD jednorazowo, 18+, weryfikacja 
 3. GitHub → Settings → Pages → Deploy from a branch → `main`, folder `/docs`.
 4. Sprawdź, że https://przemekkojs.github.io/PisuarChooserGame/privacy/ się otwiera.
 
+Uwaga: Pages opublikuje jako stronę cały folder `docs`, czyli także plany, opisy projektu i tę instrukcję. W publicznym repozytorium i tak są widoczne.
+
 ## 3. Klucz przesyłania (raz)
 Utwórz go poza repozytorium. Hasło wymyśl sam i zapisz w menedżerze haseł.
 
@@ -44,7 +46,7 @@ cd apps/game/android; .\gradlew.bat assembleRelease
 
 Odinstaluj wersję debug (inny podpis; zapis zniknie) i zainstaluj `apps/game/android/app/build/outputs/apk/release/app-release.apk`. Sprawdź: zapis postępów po ponownym uruchomieniu, przycisk „wstecz”, pauzę po zminimalizowaniu, dźwięk i pełny ekran (także przy nawigacji gestami i trzema przyciskami).
 
-Jeśli Gradle zgłosi `PKIX path building failed`, coś na komputerze (zwykle antywirus) przechwytuje HTTPS. Ustaw wtedy zaufanie do certyfikatów Windows albo wyłącz skanowanie HTTPS w tym programie świadomie.
+Jeśli Gradle zgłosi `PKIX path building failed`, Avast przechwytuje HTTPS. Obejście opisuje `docs/progress/android-build.md`.
 
 ## 5. Konsola
 1. Utwórz aplikację (Pisuar Chooser, gra, darmowa), zostaw włączone Play App Signing.
