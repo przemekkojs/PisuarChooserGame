@@ -4,8 +4,8 @@ import type { CostWeights, OccupantKind, OccupantSpec } from './types';
 export const OCCUPANTS: Record<OccupantKind, OccupantSpec> = {
   plain: { weight: 1, decayBase: 0.5, penaltyPct: 0.1, isPerson: true },
   smelly: { weight: 3, decayBase: 0.5, penaltyPct: 0.2, isPerson: true },
-  parent: { weight: 1, decayBase: 0.5, penaltyPct: 0.1, isPerson: true },
-  child: { weight: 2, decayBase: 0.5, penaltyPct: 0.1, isPerson: true },
+  buddyB: { weight: 1, decayBase: 0.5, penaltyPct: 0.1, isPerson: true },
+  buddyA: { weight: 2, decayBase: 0.5, penaltyPct: 0.1, isPerson: true },
   gap: { weight: 0, decayBase: 0.5, penaltyPct: 0.2, isPerson: false },
   shy: { weight: 1, decayBase: 0.8, penaltyPct: 0.1, isPerson: true },
   splasher: { weight: 1, decayBase: 0.5, penaltyPct: 0.1, isPerson: true },

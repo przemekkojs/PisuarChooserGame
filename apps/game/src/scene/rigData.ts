@@ -1,7 +1,7 @@
-import type { OccupantKind } from '@pisuar/core';
+import type { OccupantKind, Board } from '@pisuar/core';
 
-export type RigKind = 'hero' | 'heroPeed' | 'plain' | 'smelly' | 'child' | 'parent' | 'shy' | 'splasher';
-export const RIG_KINDS: readonly RigKind[] = ['hero', 'heroPeed', 'plain', 'smelly', 'child', 'parent', 'shy', 'splasher'];
+export type RigKind = 'hero' | 'heroPeed' | 'plain' | 'smelly' | 'buddyA' | 'buddyB' | 'shy' | 'splasher';
+export const RIG_KINDS: readonly RigKind[] = ['hero', 'heroPeed', 'plain', 'smelly', 'buddyA', 'buddyB', 'shy', 'splasher'];
 
 export type PartName = 'body' | 'head' | 'armL' | 'armR';
 export const PART_NAMES: readonly PartName[] = ['body', 'head', 'armL', 'armR'];
@@ -35,10 +35,10 @@ export const RIGS: Record<RigKind, RigSpec> = {
   heroPeed: { w: 220, h: BOX_H, parts: layout(30, 1) },
   plain: adult(),
   smelly: adult(),
-  parent: adult(),
+  buddyB: adult(),
   shy: adult(),
   splasher: adult(),
-  child: { w: ADULT_W, h: BOX_H, parts: layout(0, 0.55) },
+  buddyA: adult(),
 };
 
 export function partTextureKey(kind: RigKind, part: PartName): string {
@@ -77,7 +77,6 @@ export interface IdleSpec { periodMs: number; bodyDy: number; headAngle: number;
 
 export function idleSpec(kind: RigKind): IdleSpec {
   switch (kind) {
-    case 'child': return { periodMs: 1400, bodyDy: -3, headAngle: 3, armAngle: 4 };
     case 'smelly': return { periodMs: 2200, bodyDy: -2, headAngle: 2, armAngle: 3 };
     case 'shy': return { periodMs: 2400, bodyDy: -1, headAngle: 4, armAngle: 2 };
     case 'splasher': return { periodMs: 1600, bodyDy: -3, headAngle: 3, armAngle: 5 };
@@ -91,7 +90,21 @@ export function idleSpec(kind: RigKind): IdleSpec {
  */
 export interface IdleExtra { part: PartName; property: 'angle' | 'dy'; amplitude: number; periodMs: number }
 
-export function idleExtra(kind: RigKind): IdleExtra[] {
+export type Facing = -1 | 0 | 1;
+
+/** Which way a buddy's partner stands (1 = to the right), within two slots; 0 = no partner. */
+export function buddyFacing(board: Board, index: number): Facing {
+  const kind = board[index]?.occupant?.kind;
+  if (kind !== 'buddyA' && kind !== 'buddyB') return 0;
+  const other = kind === 'buddyA' ? 'buddyB' : 'buddyA';
+  for (const d of [1, 2]) {
+    if (board[index + d]?.occupant?.kind === other) return 1;
+    if (board[index - d]?.occupant?.kind === other) return -1;
+  }
+  return 0;
+}
+
+export function idleExtra(kind: RigKind, facing: Facing = 0): IdleExtra[] {
   switch (kind) {
     // Shy: both arms held up toward the face, trembling.
     case 'shy': return [
@@ -102,9 +115,9 @@ export function idleExtra(kind: RigKind): IdleExtra[] {
     case 'smelly': return [{ part: 'armR', property: 'angle', amplitude: -50, periodMs: 450 }];
     // Splasher: fidgeting left arm.
     case 'splasher': return [{ part: 'armL', property: 'angle', amplitude: 14, periodMs: 300 }];
-    // Child looks up at the parent, parent looks down at the child (constant tilt + small nod).
-    case 'child': return [{ part: 'head', property: 'angle', amplitude: -14, periodMs: 1800 }];
-    case 'parent': return [{ part: 'head', property: 'angle', amplitude: 14, periodMs: 1800 }];
+    // Buddies lean their heads toward each other (constant tilt + small nod).
+    case 'buddyA':
+    case 'buddyB': return facing ? [{ part: 'head', property: 'angle', amplitude: 14 * facing, periodMs: 1800 }] : [];
     default: return [];
   }
 }

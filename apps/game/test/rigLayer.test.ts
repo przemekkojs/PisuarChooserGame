@@ -42,7 +42,7 @@ const rects = (n: number) => Array.from({ length: n }, (_, i) => ({ x: i * 100, 
 describe('RigLayer', () => {
   it('gives rigs to occupants only', () => {
     const { layer } = setup();
-    layer.sync(board('plain', undefined, 'gap', 'outOfOrder', 'child'), rects(5));
+    layer.sync(board('plain', undefined, 'gap', 'outOfOrder', 'buddyA'), rects(5));
     expect(layer.rigAt(0)).not.toBeNull();
     expect(layer.rigAt(1)).toBeNull();
     expect(layer.rigAt(2)).toBeNull();
@@ -70,7 +70,7 @@ describe('RigLayer', () => {
 
   it('shows no rig for slots the predicate rejects', () => {
     const { layer, makeRig } = setup();
-    layer.sync(board('plain', 'child'), rects(2), (i) => i === 1);
+    layer.sync(board('plain', 'buddyA'), rects(2), (i) => i === 1);
     expect(layer.rigAt(0)).toBeNull();
     expect(layer.rigAt(1)).not.toBeNull();
     expect(makeRig).toHaveBeenCalledTimes(1);
@@ -87,7 +87,7 @@ describe('RigLayer', () => {
 
   it('clear releases all', () => {
     const { layer, made } = setup();
-    layer.sync(board('plain', 'child'), rects(2));
+    layer.sync(board('plain', 'buddyA'), rects(2));
     layer.clear();
     expect(layer.rigAt(0)).toBeNull();
     expect(layer.rigAt(1)).toBeNull();

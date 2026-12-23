@@ -120,18 +120,18 @@ describe('generateBoard v2 occupants', () => {
 });
 
 describe('generateBoard pairs', () => {
-  it('places exactly one adjacent child-gap-parent triple, random side (level 20)', () => {
+  it('places exactly one adjacent buddy-gap-buddy triple, random side (level 20)', () => {
     const p = levelParams(20, 'hard');
     expect(p.pairs).toBe(1);
     const sides = new Set<string>();
     for (let seed = 1; seed <= 200; seed++) {
       const kinds = generateBoard(p, createRng(seed)).map((s) => s.occupant?.kind ?? '-');
       expect(kinds.filter((k) => k === 'gap')).toHaveLength(1);
-      expect(kinds.filter((k) => k === 'child')).toHaveLength(1);
-      expect(kinds.filter((k) => k === 'parent')).toHaveLength(1);
+      expect(kinds.filter((k) => k === 'buddyA')).toHaveLength(1);
+      expect(kinds.filter((k) => k === 'buddyB')).toHaveLength(1);
       const g = kinds.indexOf('gap');
       const triple = `${kinds[g - 1]},${kinds[g + 1]}`;
-      expect(['child,parent', 'parent,child']).toContain(triple);
+      expect(['buddyA,buddyB', 'buddyB,buddyA']).toContain(triple);
       sides.add(triple);
     }
     expect(sides.size).toBe(2);
@@ -142,21 +142,21 @@ describe('generateBoard pairs', () => {
     expect(levelParams(1, 'hard').pairs).toBe(1);
     for (let seed = 1; seed <= 50; seed++) {
       const kinds = generateBoard(levelParams(13, 'medium'), createRng(seed)).map((s) => s.occupant?.kind);
-      for (const k of ['gap', 'child', 'parent']) expect(kinds).not.toContain(k);
+      for (const k of ['gap', 'buddyA', 'buddyB']) expect(kinds).not.toContain(k);
     }
   });
-  it('counts child and parent as exactly 2 of people, gap not counted (L13..40)', () => {
+  it('counts both buddies as exactly 2 of people, gap not counted (L13..40)', () => {
     for (let l = 13; l <= 40; l++) {
       const p = levelParams(l, 'hard');
       if (p.pairs !== 1) continue;
       const b = generateBoard(p, createRng(l));
       const n = (k: string) => b.filter((s) => s.occupant?.kind === k).length;
-      expect(n('child') + n('parent')).toBe(2);
+      expect(n('buddyA') + n('buddyB')).toBe(2);
       expect(n('gap')).toBe(1);
       expect(b.filter((s) => s.occupant && !['outOfOrder', 'gap'].includes(s.occupant.kind))).toHaveLength(p.people);
     }
   });
-  it('costs a free slot next to a child 1 more than next to a parent', () => {
+  it('costs a free slot next to buddyA 1 more than next to buddyB', () => {
     expect(urinalCost(parseBoard('C _'), 1) - urinalCost(parseBoard('P _'), 1)).toBeCloseTo(1);
   });
 });

@@ -14,8 +14,8 @@ export const PALETTE = {
   floor: { clean: 0x9fb3c8, wet: 0x3d8fd6, pee: 0xe3c21b },
   person: 0x6b4fa0,
   smelly: 0x4f8a2b,
-  parent: 0x1f8a8a,
-  child: 0xe84393,
+  buddyB: 0x1f8a8a,
+  buddyA: 0xe84393,
   shy: 0x5d6d9a,
   splasher: 0x16a0d0,
   trap: 0xc0392b,
@@ -68,8 +68,8 @@ export function outlinedRect(
 const OCCUPANT_LABELS: Record<OccupantKind, string> = {
   plain: 'X',
   smelly: 'X~',
-  parent: 'R',
-  child: 'D',
+  buddyB: 'R',
+  buddyA: 'D',
   gap: '⊘',
   shy: 'S?',
   splasher: 'Cl',
@@ -86,8 +86,8 @@ export function occupantColor(kind: OccupantKind): number {
   switch (kind) {
     case 'plain': return PALETTE.person;
     case 'smelly': return PALETTE.smelly;
-    case 'parent': return PALETTE.parent;
-    case 'child': return PALETTE.child;
+    case 'buddyB': return PALETTE.buddyB;
+    case 'buddyA': return PALETTE.buddyA;
     case 'gap': return PALETTE.trap;
     case 'shy': return PALETTE.shy;
     case 'splasher': return PALETTE.splasher;
@@ -119,8 +119,7 @@ export function drawSlot(g: Phaser.GameObjects.Graphics, r: Rect, slot: Slot): v
   } else if (kind === 'outOfOrder') {
     outlinedRect(g, { x: r.x, y: r.y + r.h * 0.45, w: r.w, h: r.h * 0.3 }, occupantColor(kind), 8);
   } else {
-    // The child is drawn clearly smaller than every other person.
-    const h = r.h * (kind === 'child' ? 0.42 : 0.75);
+    const h = r.h * 0.75;
     outlinedRect(g, { x: r.x + r.w * 0.1, y: r.y + r.h * 0.75 - h, w: r.w * 0.8, h }, occupantColor(kind), r.w * 0.2);
   }
 }

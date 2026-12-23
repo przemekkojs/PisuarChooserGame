@@ -32,7 +32,7 @@ function targets(board: Board, kind: DynamicKind): number[] {
     case 'arrive':
       return board.flatMap((s, i) => (!s.occupant ? [i] : []));
     case 'leave': {
-      // Plain or smelly only: never a pair member (child/gap/parent), shy, splasher or outOfOrder.
+      // Plain or smelly only: never a pair member (buddy/gap/buddy), shy, splasher or outOfOrder.
       return board.flatMap((s, i) => (s.occupant && (s.occupant.kind === 'plain' || s.occupant.kind === 'smelly') ? [i] : []));
     }
   }

@@ -3,7 +3,7 @@ import { bestIndices, pickReason, type PickReason } from '@pisuar/core';
 import { SLIDES, judgePick, reasonKey } from '../src/scene/tutorialSlides';
 import { EN, PL } from '../src/strings';
 
-const REASONS: PickReason[] = ['floorPee', 'floorWet', 'smelly', 'child', 'parent', 'shy', 'splasher', 'plain'];
+const REASONS: PickReason[] = ['floorPee', 'floorWet', 'smelly', 'buddyA', 'buddyB', 'shy', 'splasher', 'plain'];
 const puzzles = SLIDES.filter((s) => s.kind === 'puzzle');
 const kinds = (id: string) => SLIDES.find((s) => s.id === id)!.board.flatMap((s) => (s.occupant ? [s.occupant.kind] : []));
 
@@ -44,7 +44,7 @@ describe('SLIDES', () => {
     expect(SLIDES.find((s) => s.id === 'pee')!.board.some((s) => s.floor === 'pee')).toBe(true);
     expect(kinds('plain')).toContain('plain');
     expect(kinds('smelly')).toContain('smelly');
-    expect(kinds('family')).toEqual(expect.arrayContaining(['parent', 'child']));
+    expect(kinds('buddies')).toEqual(expect.arrayContaining(['buddyB', 'buddyA']));
     expect(kinds('shySplasher')).toEqual(expect.arrayContaining(['shy', 'splasher']));
   });
 });

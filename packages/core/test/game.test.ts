@@ -558,8 +558,8 @@ describe('pause, resume and endRun', () => {
   });
 });
 
-describe('pickUrinal on gap, child and parent', () => {
-  it('gap costs 20% and child/parent 10% as PickedOccupied', () => {
+describe('pickUrinal on gap and buddies', () => {
+  it('gap costs 20% and buddies 10% as PickedOccupied', () => {
     const seen = new Set<string>();
     for (let seed = 1; seed <= 40 && seen.size < 3; seed++) {
       const g = mk({ seed });
@@ -567,7 +567,7 @@ describe('pickUrinal on gap, child and parent', () => {
       g.dispatch({ type: 'openDoor' });
       const board = g.state.board;
       const time = g.state.levelTimeMs;
-      for (const kind of ['gap', 'child', 'parent'] as const) {
+      for (const kind of ['gap', 'buddyA', 'buddyB'] as const) {
         const index = board.findIndex((s) => s.occupant?.kind === kind);
         if (index < 0 || seen.has(kind)) continue;
         seen.add(kind);
@@ -580,7 +580,7 @@ describe('pickUrinal on gap, child and parent', () => {
         break;
       }
     }
-    expect([...seen].sort()).toEqual(['child', 'gap', 'parent']);
+    expect([...seen].sort()).toEqual(['buddyA', 'buddyB', 'gap']);
   });
 });
 
@@ -800,7 +800,7 @@ describe('mode-aware boards', () => {
   it('easy: 50 solved boards stay small, simple and static', () => {
     const g = mk({ seed: 7 });
     g.dispatch({ type: 'startGame', difficulty: 'easy' });
-    const banned = ['shy', 'splasher', 'parent', 'child', 'outOfOrder'];
+    const banned = ['shy', 'splasher', 'buddyB', 'buddyA', 'outOfOrder'];
     for (let n = 0; n < 50; n++) {
       expect(g.state.board.length).toBeLessThanOrEqual(6);
       for (const s of g.state.board) expect(banned).not.toContain(s.occupant?.kind);

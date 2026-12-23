@@ -3,8 +3,8 @@ export type Floor = 'clean' | 'wet' | 'pee';
 export type OccupantKind =
   | 'plain'
   | 'smelly'
-  | 'parent'
-  | 'child'
+  | 'buddyB'
+  | 'buddyA'
   | 'gap'
   | 'shy'
   | 'splasher'

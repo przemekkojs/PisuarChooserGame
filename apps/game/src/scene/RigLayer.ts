@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { Board } from '@pisuar/core';
 import { CharacterRig } from './CharacterRig';
 import { standRect, type Rect } from './layout';
-import { PART_NAMES, idlePhase, partTextureKey, rigKindOf } from './rigData';
+import { PART_NAMES, buddyFacing, idlePhase, partTextureKey, rigKindOf } from './rigData';
 import type { RigKind } from './rigData';
 
 /** True when every part texture of `kind` is loaded (else the placeholder path is used). */
@@ -35,7 +35,7 @@ export class RigLayer {
       const rig = this.acquire(kind);
       rig.place(standRect(r));
       rig.setVisible(true);
-      rig.startIdle(idlePhase(i, Math.random()));
+      rig.startIdle(idlePhase(i, Math.random()), buddyFacing(board, i));
       this.live.set(i, rig);
     });
   }

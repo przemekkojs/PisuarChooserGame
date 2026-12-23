@@ -78,7 +78,7 @@ function applyRandomFloors(slots: Slot[], budget: Floor[], rng: Rng): void {
 
 function randomBoard(p: LevelParams, rng: Rng): Board | null {
   const occupants = occupantKinds(p);
-  const pair = p.pairs === 1 ? ['child', 'gap', 'parent'] : [];
+  const pair = p.pairs === 1 ? ['buddyA', 'gap', 'buddyB'] : [];
   // Pair members count as 2 people; the gap is outside the budget.
   // Relies on occupantKinds order (specials, plain, outOfOrder): slicing out indices people-2..people-1 drops 2 plain persons
   // (levelParams caps specials at people-3 with a pair, so at least one plain person stays).

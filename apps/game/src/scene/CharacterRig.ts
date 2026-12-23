@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { Rect } from './layout';
 import { getSettings } from '../settings';
 import { motionTween } from './motion';
-import { PART_NAMES, RIGS, idleExtra, idleSpec, partTextureKey, poseFor } from './rigData';
+import { PART_NAMES, RIGS, idleExtra, idleSpec, partTextureKey, poseFor, type Facing } from './rigData';
 import type { PartName, Pose, RigKind } from './rigData';
 
 const POSE_MS = 180;
@@ -86,7 +86,7 @@ export class CharacterRig {
     }
   }
 
-  startIdle(phaseMs: number): void {
+  startIdle(phaseMs: number, facing: Facing = 0): void {
     this.killTweens();
     this.resetLayout();
     const spec = idleSpec(this.kind);
@@ -105,7 +105,7 @@ export class CharacterRig {
         repeat: -1,
       });
     }
-    for (const x of idleExtra(this.kind)) {
+    for (const x of idleExtra(this.kind, facing)) {
       const base = RIGS[this.kind].parts[x.part];
       this.add({
         targets: this.parts[x.part],

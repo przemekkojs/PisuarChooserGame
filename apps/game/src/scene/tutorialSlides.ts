@@ -25,7 +25,7 @@ export type Slide = InfoSlide | PuzzleSlide;
 
 /** Board from a compact spec: '.' free, 'w' free + wet, 'p' free + pee, else an occupant. */
 const CODES: Record<string, OccupantKind> = {
-  P: 'plain', S: 'smelly', R: 'parent', C: 'child', G: 'gap', H: 'shy', X: 'splasher', O: 'outOfOrder',
+  P: 'plain', S: 'smelly', R: 'buddyB', C: 'buddyA', G: 'gap', H: 'shy', X: 'splasher', O: 'outOfOrder',
 };
 function mk(spec: string): Board {
   return [...spec].map((c): Slot => {
@@ -61,7 +61,7 @@ export const SLIDES: readonly Slide[] = [
   info('pee', '..p..'),
   info('plain', 'P....'),
   info('smelly', 'S.....'),
-  info('family', 'RC...'),
+  info('buddies', 'RC...'),
   info('shySplasher', 'H..X..'),
   info('shop', 'P...P'),
   puzzle(1, '.P...'),

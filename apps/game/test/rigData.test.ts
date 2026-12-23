@@ -1,5 +1,6 @@
+import type { Board } from '@pisuar/core';
 import { describe, expect, it } from 'vitest';
-import { PART_NAMES, RIGS, RIG_KINDS, idleExtra, idlePhase, idleSpec, partTextureKey, poseFor, rigKindOf } from '../src/scene/rigData';
+import { PART_NAMES, RIGS, RIG_KINDS, idleExtra, idlePhase, idleSpec, partTextureKey, poseFor, rigKindOf, buddyFacing } from '../src/scene/rigData';
 import type { Pose } from '../src/scene/rigData';
 
 const POSES: Pose[] = ['idle', 'happy', 'slip', 'sick', 'stare', 'brawl', 'needy', 'upset'];
@@ -62,8 +63,8 @@ describe('poseFor arm convention (outward-positive)', () => {
 
 describe('idleExtra', () => {
   it('trait kinds have an extra idle, plain and hero do not', () => {
-    for (const k of ['shy', 'smelly', 'splasher', 'child', 'parent'] as const) {
-      const extra = idleExtra(k);
+    for (const k of ['shy', 'smelly', 'splasher', 'buddyA', 'buddyB'] as const) {
+      const extra = idleExtra(k, 1);
       expect(extra.length).toBeGreaterThan(0);
       for (const x of extra) {
         expect(x.periodMs).toBeGreaterThan(0);
@@ -72,6 +73,26 @@ describe('idleExtra', () => {
     }
     expect(idleExtra('plain')).toEqual([]);
     expect(idleExtra('hero')).toEqual([]);
+  });
+});
+
+describe('buddies', () => {
+  const b = (...k: string[]) => k.map((x) => ({ floor: 'clean', occupant: x ? { kind: x } : null })) as unknown as Board;
+  it('lean toward each other in either order', () => {
+    for (const [l, r] of [['buddyA', 'buddyB'], ['buddyB', 'buddyA']] as const) {
+      const board = b(l, 'gap', r);
+      expect(buddyFacing(board, 0)).toBe(1);
+      expect(buddyFacing(board, 2)).toBe(-1);
+    }
+    expect(buddyFacing(b('buddyB', 'buddyA'), 0)).toBe(1);
+    expect(buddyFacing(b('plain', '', ''), 0)).toBe(0);
+    expect(idleExtra('buddyA', 1)[0]!.amplitude).toBe(14);
+    expect(idleExtra('buddyB', -1)[0]!.amplitude).toBe(-14);
+    expect(idleExtra('buddyA')).toEqual([]);
+  });
+  it('are adult sized', () => {
+    expect(RIGS.buddyA).toEqual(RIGS.plain);
+    expect(RIGS.buddyB).toEqual(RIGS.plain);
   });
 });
 

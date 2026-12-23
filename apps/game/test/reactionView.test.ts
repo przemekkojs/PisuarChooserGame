@@ -8,9 +8,9 @@ describe('heroReaction', () => {
     expect(heroReaction('worse', 'floorPee')).toBe('sick');
     expect(heroReaction('worse', 'smelly')).toBe('sick');
   });
-  it('stares with a child or a parent', () => {
-    expect(heroReaction('worse', 'child')).toBe('stare');
-    expect(heroReaction('worse', 'parent')).toBe('stare');
+  it('stares with a buddy', () => {
+    expect(heroReaction('worse', 'buddyA')).toBe('stare');
+    expect(heroReaction('worse', 'buddyB')).toBe('stare');
   });
   it('is uneasy (sick) for the remaining reasons', () => {
     for (const r of ['plain', 'shy', 'splasher'] as const) expect(heroReaction('worse', r)).toBe('sick');
@@ -21,7 +21,7 @@ describe('heroReaction', () => {
 describe('occupiedReaction', () => {
   it('stares at the gap between father and son', () => expect(occupiedReaction('gap')).toBe('stare'));
   it('brawls over an urinal with anyone or anything else', () => {
-    for (const k of ['plain', 'smelly', 'child', 'parent', 'shy', 'splasher', 'outOfOrder'] as const) {
+    for (const k of ['plain', 'smelly', 'buddyA', 'buddyB', 'shy', 'splasher', 'outOfOrder'] as const) {
       expect(occupiedReaction(k)).toBe('brawl');
     }
   });
