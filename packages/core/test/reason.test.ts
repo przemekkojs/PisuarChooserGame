@@ -11,8 +11,8 @@ describe('pickReason', () => {
     expect(pickReason(parseBoard('S X'), 0)).toBe('floorPee');
   });
 
-  it('blames a child neighbour', () => {
-    expect(pickReason(parseBoard('C _ _'), 1)).toBe('child');
+  it('blames a buddy neighbour', () => {
+    expect(pickReason(parseBoard('C _ _'), 1)).toBe('buddyA');
   });
 
   it('blames the own wet floor when nobody is around', () => {

@@ -51,7 +51,7 @@ describe('asset manifest', () => {
       const text = readFileSync(resolve(publicDir, path), 'utf8');
       const vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(text);
       expect(vb).not.toBeNull();
-      // Child parts are scaled 0.55, so sizes may be fractional (60.5) with float noise from RIGS.
+      // Rig sizes may carry float noise from scaling.
       expect(IMAGE_SIZES[key]).toBeDefined();
       expect(IMAGE_SIZES[key]!.w).toBeCloseTo(Number(vb![1]), 6);
       expect(IMAGE_SIZES[key]!.h).toBeCloseTo(Number(vb![2]), 6);
@@ -109,14 +109,14 @@ describe('asset manifest', () => {
 });
 
 describe('occupant placeholders', () => {
-  const kinds: OccupantKind[] = ['plain', 'smelly', 'parent', 'child', 'gap', 'shy', 'splasher', 'outOfOrder'];
+  const kinds: OccupantKind[] = ['plain', 'smelly', 'buddyB', 'buddyA', 'gap', 'shy', 'splasher', 'outOfOrder'];
   it('gives every kind a non-empty label and a distinct colour', () => {
     for (const k of kinds) expect(occupantLabel(k).length).toBeGreaterThan(0);
     expect(new Set(kinds.map(occupantLabel)).size).toBe(kinds.length);
     expect(new Set(kinds.map(occupantColor)).size).toBe(kinds.length);
   });
-  it('parent and child differ from plain and smelly', () => {
-    for (const k of ['parent', 'child'] as const) {
+  it('buddies differ from plain and smelly', () => {
+    for (const k of ['buddyB', 'buddyA'] as const) {
       expect([occupantColor('plain'), occupantColor('smelly')]).not.toContain(occupantColor(k));
     }
   });

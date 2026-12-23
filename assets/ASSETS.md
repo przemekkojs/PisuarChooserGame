@@ -39,12 +39,12 @@ Grafika to **ręcznie utrzymywane pliki SVG** (art pass 1: postacie jako wycinan
 | `smelly_body` | `assets/smelly_body.svg` | 120×300, SVG | Tułów, nogi i buty (z cieniem pod stopami): śmierdziel | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
 | `smelly_head` | `assets/smelly_head.svg` | 110×110, SVG | Głowa z twarzą (oczy-kropki, brwi, usta) i fryzurą/czapką: śmierdziel | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
 | `smelly_arm` | `assets/smelly_arm.svg` | 40×150, SVG | Ręka zwisająca z barku, dłoń na dole; prawa ręka = ten sam obraz odbity: śmierdziel | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
-| `child_body` | `assets/child_body.svg` | 66×165, SVG | Tułów, nogi i buty (z cieniem pod stopami): dziecko | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
-| `child_head` | `assets/child_head.svg` | 60,5×60,5, SVG | Głowa z twarzą (oczy-kropki, brwi, usta) i fryzurą/czapką: dziecko | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
-| `child_arm` | `assets/child_arm.svg` | 22×82,5, SVG | Ręka zwisająca z barku, dłoń na dole; prawa ręka = ten sam obraz odbity: dziecko | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
-| `parent_body` | `assets/parent_body.svg` | 120×300, SVG | Tułów, nogi i buty (z cieniem pod stopami): rodzic | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
-| `parent_head` | `assets/parent_head.svg` | 110×110, SVG | Głowa z twarzą (oczy-kropki, brwi, usta) i fryzurą/czapką: rodzic | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
-| `parent_arm` | `assets/parent_arm.svg` | 40×150, SVG | Ręka zwisająca z barku, dłoń na dole; prawa ręka = ten sam obraz odbity: rodzic | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `buddyA_body` | `assets/buddyA_body.svg` | 120×300, SVG | Tułów, nogi i buty (z cieniem pod stopami): kumpel A | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `buddyA_head` | `assets/buddyA_head.svg` | 110×110, SVG | Głowa z twarzą (oczy-kropki, brwi, usta) i fryzurą/czapką: kumpel A | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `buddyA_arm` | `assets/buddyA_arm.svg` | 40×150, SVG | Ręka zwisająca z barku, dłoń na dole; prawa ręka = ten sam obraz odbity: kumpel A | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `buddyB_body` | `assets/buddyB_body.svg` | 120×300, SVG | Tułów, nogi i buty (z cieniem pod stopami): kumpel B | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `buddyB_head` | `assets/buddyB_head.svg` | 110×110, SVG | Głowa z twarzą (oczy-kropki, brwi, usta) i fryzurą/czapką: kumpel B | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
+| `buddyB_arm` | `assets/buddyB_arm.svg` | 40×150, SVG | Ręka zwisająca z barku, dłoń na dole; prawa ręka = ten sam obraz odbity: kumpel B | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
 | `shy_body` | `assets/shy_body.svg` | 120×300, SVG | Tułów, nogi i buty (z cieniem pod stopami): nieśmiały | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
 | `shy_head` | `assets/shy_head.svg` | 110×110, SVG | Głowa z twarzą (oczy-kropki, brwi, usta) i fryzurą/czapką: nieśmiały | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
 | `shy_arm` | `assets/shy_arm.svg` | 40×150, SVG | Ręka zwisająca z barku, dłoń na dole; prawa ręka = ten sam obraz odbity: nieśmiały | Część rigu `CharacterRig` (patrz „Układ rigów i arkusz stylu”). |
@@ -68,7 +68,6 @@ Postacie na planszy to wycinanki (`CharacterRig`): cztery obrazy w jednym konten
 | `armR` | (ta sama tekstura `*_arm`) | (132, 160) | (0,5; 0,08) | Ten sam obraz z `flipX`. |
 
 - **Bohater** (`hero_*`): te same rozmiary części, ramka 220×420, wszystkie x przesunięte o +30 (środek w x=110). `hero.svg`/`hero_wet.svg` to dokładnie ten złożony rig w pozie spoczynkowej.
-- **Dziecko** (`child_*`): układ dorosłego przeskalowany 0,55 względem dołu środka ramki (tekstury 66×165, 60,5×60,5, 22×82,5). Pliki rysowane w skali dorosłego wewnątrz `<g transform="scale(0.55)">` z grubszym konturem (ok. 10 px), żeby na ekranie kontur był tak samo gruby jak u dorosłych.
 - Pozy (`poseFor` w `rigData.ts`): kąty rąk są **dodatnie na zewnątrz** dla obu rąk (0 = zwisa w dół, 150 = nad głową); `CharacterRig` stosuje `angle` do `armL` i `-angle` do `armR` (kopia z `flipX`, a `flipX` nie odbija rotacji). Kąt głowy: dodatni = przechył w prawo; `dy` ujemne = w górę.
 - Ręce w pozach obracają się wokół barku (także nad głowę), więc rękaw na górze musi być zaokrąglony i nie może mieć ostrych krawędzi przy punkcie obrotu.
 
@@ -86,8 +85,8 @@ Postacie na planszy to wycinanki (`CharacterRig`): cztery obrazy w jednym konten
 | `hero` | pomarańczowa koszulka `#d35400`, ciemne spodnie `#2c3e50` | Brązowy kosmyk, zdecydowane brwi, lekki uśmiech. Wersja mokra: niebieskie spodnie `#3d8fd6`, krople, zawstydzona mina. |
 | `plain` | fioletowa koszulka `#6b4fa0` | Neutralna twarz, krótkie brązowe włosy. |
 | `smelly` | zielona koszulka `#4f8a2b` | Niechlujny: potargane tłuste włosy, zarost, przymknięte oczy, plamy i postrzępione brzegi koszulki, łata na brązowych spodniach. Bez smug zapachu (robią to cząsteczki). |
-| `child` | różowa koszulka `#e84393` z gwiazdą | Mały (0,55), różowa czapka z daszkiem, rumieńce, dżinsy, białe trampki. |
-| `parent` | turkusowa koszula `#1f8a8a` | Żółty krawat, białe mankiety i kołnierzyk, wąsy, siwe skronie, pasek z klamrą. |
+| `buddyA` | różowa koszulka `#e84393` | Dorosły: brązowe włosy, krótka broda, otwarte usta (gada z kumplem). |
+| `buddyB` | turkusowa koszula `#1f8a8a` | Żółty krawat, białe mankiety i kołnierzyk, wąsy, siwe skronie, pasek z klamrą. Otwarte usta (gada z kumplem). |
 | `shy` | niebieskoszara bluza z kapturem `#5d6d9a` | Grzywka do brwi, oczy w dół, rumieńce, małe usta; twarz spokojna (gest zasłaniania twarzy robi rig). |
 | `splasher` | błękitna koszulka `#16a0d0` | Jasne potargane włosy, szeroki uśmiech, mokre (ciemniejsze) mankiety rękawów i nogawek beżowych spodni, krople. |
 | `cleaner` (jeden obraz) | zielony kombinezon `#2e9b6a` | Zielona czapka, szara koszula, mop, wiaderko z wodą. |

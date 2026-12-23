@@ -9,8 +9,8 @@ export function heroReaction(kind: 'best' | 'worse', reason: PickReason | null):
   if (kind === 'best') return 'happy';
   switch (reason) {
     case 'floorWet': return 'slip';
-    case 'child':
-    case 'parent': return 'stare';
+    case 'buddyA':
+    case 'buddyB': return 'stare';
     default: return 'sick';
   }
 }

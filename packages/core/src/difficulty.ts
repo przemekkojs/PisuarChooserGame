@@ -10,13 +10,13 @@ const DYNAMIC_KINDS: readonly DynamicKind[] = ['mop', 'leave', 'arrive'];
 export interface LevelParams {
   urinals: number;
   timeMs: number;
-  /** All people combined (including child and parent). */
+  /** All people combined (including both buddies). */
   people: number;
   /** Subsets of `people`. */
   smelly: number;
   shy: number;
   splasher: number;
-  /** 1 = child+parent pair (+gap), counts as 2 people. */
+  /** 1 = buddy pair (+gap), counts as 2 people. */
   pairs: 0 | 1;
   /** Extra obstacles, outside `people`. */
   outOfOrder: number;
@@ -119,7 +119,7 @@ export function levelParams(difficultyLevel: number, mode: Difficulty): LevelPar
   const outOfOrder = spec.outOfOrder
     ? Math.max(0, Math.min(urinals - 2 - basePeople, growth(level, LEVELS.unlock.outOfOrder, LEVELS.outOfOrderEvery)))
     : 0;
-  // Pair = child + gap + parent (3 slots, 2 people); at least 4 slots stay free (2 is the hard minimum; 4 keeps pHit low enough for balance).
+  // Pair = buddyA + gap + buddyB (3 slots, 2 people); at least 4 slots stay free (2 is the hard minimum; 4 keeps pHit low enough for balance).
   // Looser budgets (2-3 free) raise pHit and break the balance test's non-decreasing difficulty at L9/L11.
   // Judged on the natural density (before the warm-up fill below).
   const pairs: 0 | 1 =

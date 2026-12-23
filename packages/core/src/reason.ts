@@ -6,14 +6,14 @@ export type PickReason =
   | 'floorPee'
   | 'floorWet'
   | 'smelly'
-  | 'child'
-  | 'parent'
+  | 'buddyA'
+  | 'buddyB'
   | 'shy'
   | 'splasher'
   | 'plain';
 
 /** Tie-break order (first wins). */
-const ORDER: PickReason[] = ['floorPee', 'floorWet', 'smelly', 'child', 'parent', 'shy', 'splasher', 'plain'];
+const ORDER: PickReason[] = ['floorPee', 'floorWet', 'smelly', 'buddyA', 'buddyB', 'shy', 'splasher', 'plain'];
 
 /**
  * The dominant contributor to `urinalCost(board, index)`: contributions are

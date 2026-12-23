@@ -1,0 +1,5 @@
+# GitHub Pages publikuje folder docs/. Na stronie ma byc tylko polityka prywatnosci.
+exclude:
+  - progress
+  - store
+  - superpowers

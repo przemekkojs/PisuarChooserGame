@@ -1,11 +1,11 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  // PLACEHOLDER: confirm before the first Google Play upload — the
-  // application id can never change afterwards (a new id = a new Play app).
-  appId: 'com.pisuar.chooser',
+  appId: 'io.github.przemekkojs.pisuarchooser',
   appName: 'Pisuar Chooser',
   webDir: 'dist',
+  // Fullscreen game: Capacitor 9 would otherwise show the status and navigation bars again.
+  plugins: { SystemBars: { hidden: true } },
 };
 
 export default config;

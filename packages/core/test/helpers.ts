@@ -3,8 +3,8 @@ import type { Board, Floor, OccupantKind, Slot } from '../src/types';
 const OCCUPANT_TOKENS: Record<string, OccupantKind> = {
   X: 'plain',
   Z: 'smelly',
-  C: 'child',
-  P: 'parent',
+  C: 'buddyA',
+  P: 'buddyB',
   G: 'gap',
   Y: 'shy',
   H: 'splasher',
@@ -16,7 +16,7 @@ const FLOOR_SUFFIX: Record<string, Floor> = { M: 'wet', S: 'pee' };
 
 /**
  * Board from tokens `<occ>[:<floor>]`: free slots `_` (clean) / `M` (wet) /
- * `S` (pee); occupants X plain, Z smelly, C child, P parent, G gap, Y shy,
+ * `S` (pee); occupants X plain, Z smelly, C buddyA, P buddyB, G gap, Y shy,
  * H splasher, O outOfOrder; suffix `:M` / `:S` sets the floor under them.
  */
 export function parseBoard(s: string): Board {
