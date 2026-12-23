@@ -44,7 +44,7 @@ Właściciel wybrał A.
 - Migracja po kolei według oficjalnych przewodników (6→7→8→9): https://capacitorjs.com/docs/updating/9-0 i wcześniejsze.
 - Według przewodnika 9.0: Node 24+, Android Studio 2026.1.4+, minSdk 26, compile/target SDK 37. Lokalnie jest Node 24 i Android Studio 2026.2.
 - Aktualizacji wymagają też `@capacitor/app`, `@capacitor/preferences`, `@capacitor/cli`, Gradle i AGP.
-- Po migracji sprawdzić na telefonie: start, poziomą orientację i pełny ekran, ekran startowy, przycisk „wstecz”, pauzę po zminimalizowaniu, dźwięk, zapis i odczyt postępów (także po aktualizacji ze starej wersji).
+- Po migracji sprawdzić na telefonie: start, poziomą orientację i pełny ekran, ekran startowy, przycisk „wstecz”, pauzę po zminimalizowaniu, dźwięk, zapis i odczyt postępów. Aktualizację sprawdzić tak: build Capacitor 6 z nowym identyfikatorem, na niego build Capacitor 9, postępy zostają.
 
 ### 2. Identyfikator i wersja
 
