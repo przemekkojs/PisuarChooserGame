@@ -14,7 +14,7 @@ https://play.google.com/console/signup — 25 USD jednorazowo, 18+, weryfikacja 
 3. GitHub → Settings → Pages → Deploy from a branch → `main`, folder `/docs`.
 4. Sprawdź, że https://przemekkojs.github.io/PisuarChooserGame/privacy/ się otwiera.
 
-Uwaga: Pages opublikuje jako stronę cały folder `docs`, czyli także plany, opisy projektu i tę instrukcję. W publicznym repozytorium i tak są widoczne.
+Na stronie pojawi się tylko `privacy/`; resztę folderu `docs` wyklucza `docs/_config.yml`. Sprawdź po włączeniu, że https://przemekkojs.github.io/PisuarChooserGame/store/owner-guide.html zwraca błąd 404. W samym publicznym repozytorium te pliki nadal są widoczne.
 
 ## 3. Klucz przesyłania (raz)
 Utwórz go poza repozytorium. Hasło wymyśl sam i zapisz w menedżerze haseł.
